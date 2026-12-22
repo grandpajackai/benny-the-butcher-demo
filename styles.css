@@ -651,6 +651,7 @@ button {
 }
 
 .garment-frame img {
+  margin-top: -14px;
   filter: drop-shadow(0 22px 26px rgba(0, 0, 0, 0.6));
   max-width: 100%;
   max-height: 100%;
@@ -1634,13 +1635,14 @@ button {
     min-width: 0;
   }
   .brand-mark .brand-title {
-    font-size: 16px;
+    font-size: 14px;
+    letter-spacing: 0.03em;
     white-space: nowrap;
     text-align: left;
   }
   .brand-mark .brand-sub {
-    font-size: 9px;
-    letter-spacing: 0.14em;
+    font-size: 8px;
+    letter-spacing: 0.08em;
     white-space: nowrap;
     text-align: left;
   }
@@ -1664,4 +1666,9 @@ button {
     margin-top: 18px;
     padding: 0 4px 6px;
   }
+}
+
+@media (max-width: 640px) {
+  .masthead-actions .btn-sm { padding: 8px 10px; font-size: 9px; letter-spacing: 0.1em; white-space: nowrap; }
+  .masthead-actions { flex-shrink: 0; }
 }
