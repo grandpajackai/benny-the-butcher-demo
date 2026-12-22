@@ -1600,6 +1600,10 @@ button {
 
 @media (max-width: 640px) {
   .masthead { padding: 14px 18px; }
+  .street-stage { padding-top: 108px; justify-content: flex-start; }
+  .rack-controls { left: 10px; right: 10px; gap: 6px; }
+  .rack-controls .btn-sm { padding: 8px 10px; font-size: 9px; letter-spacing: 0.08em; white-space: nowrap; }
+  .rack-counter { font-size: 10px; letter-spacing: 0.1em; white-space: nowrap; }
   .masthead-center { display: none; }
   .brand-mark .brand-title { font-size: 17px; }
   .street-foreground { padding: 0 18px 24px; }
