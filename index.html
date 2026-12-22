@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Benny the Butcher · 52 Montana Ave — Black Soprano Family</title>
+  <meta name="description" content="Step onto 52 Montana Ave in East Side Buffalo. Explore the BSF Boutique, Montana Vinyl & Tape Shop, The Violin Room roster lounge, and the 52 Montana VIP Vault." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <!-- Minimal Consumer Masthead -->
+  <header class="masthead" id="masthead">
+    <button class="brand-mark" data-view="street" aria-label="Return to 52 Montana Ave">
+      <span class="brand-title">Benny the Butcher</span>
+      <span class="brand-sub">52 Montana Ave · Black Soprano Family</span>
+    </button>
+
+    <nav class="masthead-center" aria-label="Storefront navigation">
+      <button class="nav-link active" data-view="street">The Block</button>
+      <button class="nav-link" data-view="boutique">BSF Boutique</button>
+      <button class="nav-link" data-view="vinyl">Montana Vinyl</button>
+      <button class="nav-link" data-view="violin">The Violin Room</button>
+      <button class="nav-link" data-view="corner">52 Montana</button>
+    </nav>
+
+    <div class="masthead-actions">
+      <button class="bag-trigger" id="open-bag-btn" aria-label="Open shopping bag">
+        Bag (<span id="bag-count">0</span>)
+      </button>
+    </div>
+  </header>
+
+  <!-- ======================================================================
+       VIEW 0: 52 MONTANA AVE — SPATIAL STREET HUB
+       ====================================================================== -->
+  <main id="view-street" class="world-view active">
+    <section class="street-stage" id="street-stage">
+      <div class="street-parallax" id="street-parallax"></div>
+      <div class="street-vignette"></div>
+
+      <!-- Desktop Interactive Storefront Entryways Directly on the Brick Block -->
+      <div class="street-hotspots" aria-label="Interactive street storefronts">
+        <button class="hotspot hotspot-1" data-view="boutique">
+          <span class="hotspot-num">DOOR 01 · APPAREL</span>
+          <span class="hotspot-title">BSF Boutique</span>
+          <span class="hotspot-sub">The Butcher's Rack →</span>
+        </button>
+
+        <button class="hotspot hotspot-2" data-view="vinyl">
+          <span class="hotspot-num">DOOR 02 · CATALOG</span>
+          <span class="hotspot-title">Montana Vinyl &amp; Tape</span>
+          <span class="hotspot-sub">Flip the Crates →</span>
+        </button>
+
+        <button class="hotspot hotspot-3" data-view="violin">
+          <span class="hotspot-num">DOOR 03 · ROSTER</span>
+          <span class="hotspot-title">The Violin Room</span>
+          <span class="hotspot-sub">Black Soprano Family →</span>
+        </button>
+
+        <button class="hotspot hotspot-4" data-view="corner">
+          <span class="hotspot-num">DOOR 04 · ARCHIVE</span>
+          <span class="hotspot-title">52 Montana Corner</span>
+          <span class="hotspot-sub">Buffalo Story &amp; Vault →</span>
+        </button>
+      </div>
+
+      <!-- Clean Editorial Foreground & Architectural Street Directory -->
+      <div class="street-foreground">
+        <div class="street-headline-wrap">
+          <span class="index-label">EAST SIDE BUFFALO · 42.9059° N, 78.8184° W</span>
+          <h1 class="street-headline">52 Montana Ave.</h1>
+          <p class="street-lead">
+            Walk the East Side block where Black Soprano Family was forged. Step inside the Boutique to flip the rack, dig through the Montana Vinyl crates, enter The Violin Room with the full BSF roster, or sign the 52 Montana Vault.
+          </p>
+        </div>
+
+        <div class="street-directory" role="navigation" aria-label="Street directory">
+          <button class="dir-door" data-view="boutique">
+            <span class="door-idx">01 / APPAREL</span>
+            <span class="door-name">BSF Boutique</span>
+            <span class="door-desc">Interactive steel garment rack — Carnicero, 84 World Champ &amp; Excelsior Archive.</span>
+            <span class="door-enter">Step Inside →</span>
+          </button>
+
+          <button class="dir-door" data-view="vinyl">
+            <span class="door-idx">02 / DISCOGRAPHY</span>
+            <span class="door-name">Montana Vinyl &amp; Tape</span>
+            <span class="door-desc">Flip physical sleeves from Tana Talk 3 through A Friend of Ours 2 with live playback.</span>
+            <span class="door-enter">Dig the Crates →</span>
+          </button>
+
+          <button class="dir-door" data-view="violin">
+            <span class="door-idx">03 / BLACK SOPRANO FAMILY</span>
+            <span class="door-name">The Violin Room</span>
+            <span class="door-desc">Inside the cypher lounge with all 9 active BSF artists — Buffalo to Hartford, Philly &amp; 907.</span>
+            <span class="door-enter">Enter Lounge →</span>
+          </button>
+
+          <button class="dir-door" data-view="corner">
+            <span class="door-idx">04 / HERITAGE &amp; VAULT</span>
+            <span class="door-name">52 Montana Corner</span>
+            <span class="door-desc">East Side roots, DJ Shay's legacy, and private early access to drops &amp; vinyl pressings.</span>
+            <span class="door-enter">Visit Corner →</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       VIEW 1: BSF BOUTIQUE — THE BUTCHER'S RACK
+       ====================================================================== -->
+  <section id="view-boutique" class="world-view" aria-label="BSF Boutique">
+    <div class="interior-hero">
+      <div class="interior-bg" style="background-image:url('assets/scenes/bsf-boutique-interior.jpg')"></div>
+      <div class="interior-scrim"></div>
+      <div class="interior-inner">
+        <div class="interior-topbar">
+          <div>
+            <span class="index-label">DOOR 01 · 52 MONTANA AVE</span>
+            <h2 class="interior-title">BSF Boutique — The Butcher's Rack</h2>
+          </div>
+          <button class="back-street-btn" data-view="street">← Back to 52 Montana Ave</button>
+        </div>
+
+        <div class="boutique-filters">
+          <div class="filter-tabs" role="tablist">
+            <button class="filter-tab active" data-merch-filter="all">All Pieces (14)</button>
+            <button class="filter-tab" data-merch-filter="instock">In Stock Now (8)</button>
+            <button class="filter-tab" data-merch-filter="vault">Sold-Out Vault (6)</button>
+          </div>
+          <span class="mono muted" style="font-size:11px; letter-spacing:0.12em;">DRAG, CLICK HANGERS, OR USE ← / → TO FLIP THE RACK</span>
+        </div>
+
+        <div class="rack-layout">
+          <div class="rack-stage" id="rack-stage">
+            <div class="steel-rail" aria-hidden="true"></div>
+            <div class="rack-track" id="rack-track"></div>
+            <div class="rack-controls">
+              <button class="btn btn-sm" id="rack-prev">← Prev Hanger</button>
+              <span class="rack-counter" id="rack-counter">01 / 14</span>
+              <button class="btn btn-sm" id="rack-next">Next Hanger →</button>
+            </div>
+          </div>
+
+          <aside class="garment-inspector" id="garment-inspector">
+            <!-- Populated dynamically by app.js -->
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       VIEW 2: MONTANA VINYL & TAPE SHOP
+       ====================================================================== -->
+  <section id="view-vinyl" class="world-view" aria-label="Montana Vinyl and Tape Shop">
+    <div class="interior-hero">
+      <div class="interior-bg" style="background-image:url('assets/scenes/montana-vinyl-shop.jpg')"></div>
+      <div class="interior-scrim"></div>
+      <div class="interior-inner">
+        <div class="interior-topbar">
+          <div>
+            <span class="index-label">DOOR 02 · LISTENING STATION</span>
+            <h2 class="interior-title">Montana Vinyl &amp; Tape Shop</h2>
+          </div>
+          <button class="back-street-btn" data-view="street">← Back to 52 Montana Ave</button>
+        </div>
+
+        <div class="vinyl-layout">
+          <div>
+            <div class="crate-stage">
+              <div class="vinyl-display">
+                <div class="vinyl-disc" aria-hidden="true"></div>
+                <div class="vinyl-sleeve" id="vinyl-sleeve">
+                  <!-- Active sleeve rendered by app.js -->
+                </div>
+              </div>
+              <div class="rack-controls">
+                <button class="btn btn-sm" id="vinyl-prev">← Flip Back</button>
+                <span class="rack-counter" id="vinyl-counter">01 / 10</span>
+                <button class="btn btn-sm" id="vinyl-next">Flip Next →</button>
+              </div>
+            </div>
+            <div class="crate-strip" id="crate-strip" aria-label="Select album from crate"></div>
+          </div>
+
+          <aside class="vinyl-details" id="vinyl-details">
+            <!-- Populated dynamically by app.js -->
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       VIEW 3: THE VIOLIN ROOM — BSF ROSTER HANGOUT
+       ====================================================================== -->
+  <section id="view-violin" class="world-view" aria-label="The Violin Room BSF Roster">
+    <div class="interior-hero">
+      <div class="interior-bg" style="background-image:url('assets/scenes/the-violin-room.jpg')"></div>
+      <div class="interior-scrim"></div>
+      <div class="interior-inner">
+        <div class="interior-topbar">
+          <div>
+            <span class="index-label">DOOR 03 · INSPIRED BY THE DEC 2026 B$F CYPHER</span>
+            <h2 class="interior-title">The Violin Room — Black Soprano Family</h2>
+          </div>
+          <button class="back-street-btn" data-view="street">← Back to 52 Montana Ave</button>
+        </div>
+
+        <div class="violin-layout">
+          <div>
+            <p class="parchment" style="margin:0 0 22px; max-width:500px;">
+              Nine active voices carrying the Black Soprano Family flag — anchored in Buffalo and extending across Hartford, Kensington (Philadelphia), Rochester, and Anchorage. Select an artist to open their dossier.
+            </p>
+            <div class="roster-ledger" id="roster-ledger"></div>
+          </div>
+
+          <aside class="artist-dossier" id="artist-dossier">
+            <!-- Populated dynamically by app.js -->
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       VIEW 4: 52 MONTANA CORNER — BUFFALO STORY & VIP VAULT
+       ====================================================================== -->
+  <section id="view-corner" class="world-view" aria-label="52 Montana Corner">
+    <div class="interior-hero">
+      <div class="interior-bg" style="background-image:url('assets/scenes/montana-corner-tribute.jpg')"></div>
+      <div class="interior-scrim"></div>
+      <div class="interior-inner">
+        <div class="interior-topbar">
+          <div>
+            <span class="index-label">DOOR 04 · EAST SIDE BUFFALO HERITAGE</span>
+            <h2 class="interior-title">52 Montana Corner</h2>
+          </div>
+          <button class="back-street-btn" data-view="street">← Back to 52 Montana Ave</button>
+        </div>
+
+        <div class="corner-layout">
+          <div>
+            <div class="story-chapter" style="border-top:none; padding-top:0;">
+              <span class="mono muted" style="font-size:11px; letter-spacing:0.16em;">CHAPTER I · THE BLOCK</span>
+              <h3>East Side Buffalo &amp; 52 Montana Ave</h3>
+              <p>
+                Born Jeremie Damon Pennick on November 27, 1984, Benny the Butcher built one of hip-hop's most respected modern catalogs directly out of East Side Buffalo. Montana Ave isn't nostalgia — it is the discipline, detail, and street code behind <em>Tana Talk 3</em>, <em>The Plugs I Met</em>, <em>Burden of Proof</em>, and <em>Tana Talk 4</em>.
+              </p>
+            </div>
+
+            <div class="story-chapter">
+              <span class="mono muted" style="font-size:11px; letter-spacing:0.16em;">CHAPTER II · FOUNDATION</span>
+              <h3>BuffCity, DJ Shay &amp; Griselda</h3>
+              <p>
+                Long before Billboard debuts and sold-out international tours, the late DJ Shay built the studio foundation in Buffalo that shaped Benny alongside cousins Westside Gunn and Conway the Machine. Every BSF record carries that BuffCity standard forward.
+              </p>
+            </div>
+
+            <div class="story-chapter">
+              <span class="mono muted" style="font-size:11px; letter-spacing:0.16em;">CHAPTER III · SOVEREIGNTY</span>
+              <h3>Black Soprano Family — 2025–2026 Independent Run</h3>
+              <p>
+                After <em>Everybody Can't Go</em>, Benny returned to pure independent velocity — dropping <em>Excelsior</em>, <em>Summertime Butch 2</em>, <em>Ashes in the Safe</em>, <em>El Carnicero</em>, and <em>A Friend of Ours 2</em> while standing tall in front of Seneca One Tower and expanding Black Soprano Family's national roster.
+              </p>
+            </div>
+          </div>
+
+          <aside class="vault-panel">
+            <span class="index-label">PRIVATE LIST</span>
+            <h3 class="display-serif" style="font-size:34px; margin:12px 0 10px;">Join the 52 Montana Vault</h3>
+            <p class="parchment" style="margin:0 0 24px; font-size:14px;">
+              First access to heavyweight apparel capsules, numbered vinyl pressings, surprise BSF drops, and tour presale codes before public release.
+            </p>
+            <form id="vault-form">
+              <div class="field-group">
+                <label for="vault-email">Email Address</label>
+                <input id="vault-email" type="email" required placeholder="you@domain.com" />
+              </div>
+              <div class="field-group">
+                <label for="vault-phone">SMS / Mobile (Optional)</label>
+                <input id="vault-phone" type="tel" placeholder="+1 (716) 555-0194" />
+              </div>
+              <div class="field-group">
+                <label for="vault-city">City</label>
+                <input id="vault-city" type="text" placeholder="Buffalo, NY" />
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;">Unlock Vault Access</button>
+            </form>
+            <div id="vault-confirm" style="display:none; margin-top:18px; padding:16px; border:1px solid var(--brass); color:var(--bone); font-size:13px;">
+              You are on the 52 Montana Vault list. Priority drop and vinyl pressing alerts are now armed.
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Discreet Consumer Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-links">
+        <a href="https://open.spotify.com/artist/5Matrg5du62bXwer29cU5T" target="_blank" rel="noopener">Spotify</a>
+        <a href="https://www.instagram.com/getbenny/" target="_blank" rel="noopener">Instagram</a>
+        <a href="https://www.youtube.com/channel/UCzdpwFZKrV6qII4UKZQG9ZA" target="_blank" rel="noopener">YouTube</a>
+        <a href="https://x.com/BennyBsf" target="_blank" rel="noopener">X</a>
+        <a href="https://www.bennythebutcher.com/collections/all" target="_blank" rel="noopener">Official Shop</a>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
+        <span class="mono muted" style="font-size:11px;">© 2026 BENNY THE BUTCHER · BLACK SOPRANO FAMILY</span>
+        <a href="walkthrough.html" class="exec-link">Executive Preview &amp; Label OS →</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Persistent Slide-Out BSF Shopping Bag Drawer -->
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="bag-drawer" id="bag-drawer" aria-label="Shopping Bag">
+    <div class="drawer-head">
+      <div>
+        <span class="mono muted" style="font-size:10px; letter-spacing:0.18em;">BSF BOUTIQUE</span>
+        <h3 class="display-serif" style="font-size:28px;">Your Bag</h3>
+      </div>
+      <button class="btn btn-sm" id="close-bag-btn">Close</button>
+    </div>
+    <div class="drawer-body" id="bag-items"></div>
+    <div class="drawer-foot">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:16px;">
+        <span class="mono muted" style="font-size:11px; letter-spacing:0.16em;">SUBTOTAL</span>
+        <span class="mono" id="bag-subtotal" style="font-size:20px; color:var(--brass);">$0.00</span>
+      </div>
+      <a href="https://www.bennythebutcher.com/collections/all" target="_blank" rel="noopener" class="btn btn-primary" style="width:100%;">Proceed to Official Checkout →</a>
+    </div>
+  </aside>
+
+  <!-- Restock Waitlist Modal for Sold-Out Vault Garments -->
+  <div class="modal-wrap" id="restock-modal" role="dialog" aria-modal="true" aria-labelledby="restock-title">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:14px;">
+        <div>
+          <span class="index-label">SOLD-OUT VAULT</span>
+          <h3 id="restock-title" class="display-serif" style="font-size:30px; margin-top:8px;">Join Restock List</h3>
+        </div>
+        <button class="btn btn-sm" id="close-restock-btn">Close</button>
+      </div>
+      <p id="restock-item-label" class="parchment" style="margin:0 0 20px; font-size:14px;"></p>
+      <form id="restock-form">
+        <div class="field-group">
+          <label for="restock-email">Email for Priority Restock Alert</label>
+          <input id="restock-email" type="email" required placeholder="you@domain.com" />
+        </div>
+        <div class="field-group">
+          <label for="restock-size">Preferred Size</label>
+          <input id="restock-size" type="text" readonly value="L" />
+        </div>
+        <button type="submit" class="btn btn-brass" style="width:100%;">Notify Me First</button>
+      </form>
+      <div id="restock-confirm" style="display:none; margin-top:16px; padding:14px; border:1px solid var(--brass); font-size:13px;">
+        Registered. You will receive priority notification the moment this vault piece restocks.
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

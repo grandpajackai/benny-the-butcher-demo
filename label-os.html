@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BSF Label OS — Benny the Butcher &amp; Black Soprano Family Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="masthead solid">
+    <a href="index.html" class="brand-mark">
+      <span class="brand-title">BSF Label OS</span>
+      <span class="brand-sub">Black Soprano Family · Executive Command</span>
+    </a>
+
+    <nav class="masthead-center" aria-label="Executive navigation">
+      <a href="index.html" class="nav-link">← 52 Montana Ave</a>
+      <a href="label-os.html" class="nav-link active">Label OS</a>
+      <a href="walkthrough.html" class="nav-link">Executive Walkthrough</a>
+    </nav>
+
+    <div class="masthead-actions">
+      <a href="walkthrough.html" class="btn btn-sm btn-primary">Read Full Audit</a>
+    </div>
+  </header>
+
+  <main class="exec-main">
+    <section class="exec-hero">
+      <span class="index-label">BLACK SOPRANO FAMILY · PHASE 1 BENNY → PHASE 2 FULL ROSTER</span>
+      <h1>BSF Label Operating System.</h1>
+      <p>
+        One unified command center proving full-stack acquisition, merch retention, clipping, playlisting, and partnership outreach on <strong>Benny the Butcher</strong> first — then plugging every Black Soprano Family artist directly into the same infrastructure.
+      </p>
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:24px;">
+        <a href="index.html" class="btn">← Open Consumer Storefront (52 Montana Ave)</a>
+        <a href="walkthrough.html" class="btn btn-brass">View Executive Strategy &amp; Audit →</a>
+      </div>
+    </section>
+
+    <!-- Interactive Roster Switcher -->
+    <div>
+      <div class="mono muted" style="font-size:10px; letter-spacing:0.18em; margin-bottom:8px;">SELECT ARTIST WORKSPACE (LIVE BASELINE + 9 ACTIVE BSF ARTISTS)</div>
+      <div class="roster-switcher" id="os-roster-switcher" role="tablist" aria-label="Select artist"></div>
+    </div>
+
+    <!-- Operations Tabs -->
+    <div class="os-tabs" id="os-tabs" role="tablist" aria-label="Operations modules">
+      <button class="os-tab active" data-os-tab="overview">01 · Overview &amp; Streaming</button>
+      <button class="os-tab" data-os-tab="merch">02 · Merch &amp; Drop Engine</button>
+      <button class="os-tab" data-os-tab="clipping">03 · Clipping &amp; Fan Pages</button>
+      <button class="os-tab" data-os-tab="playlists">04 · Spotify Playlists</button>
+      <button class="os-tab" data-os-tab="outreach">05 · Outreach &amp; Partnerships</button>
+    </div>
+
+    <!-- Dynamic Command Canvas -->
+    <section id="os-canvas" aria-live="polite"></section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-links">
+        <a href="index.html">52 Montana Ave Storefront</a>
+        <a href="label-os.html">BSF Label OS</a>
+        <a href="walkthrough.html">Executive Walkthrough</a>
+      </div>
+      <span class="mono muted" style="font-size:11px;">VERIFIED PUBLIC BASELINE AS OF DEC 22, 2026 · PRIVATE APIs READY TO CONNECT</span>
+    </div>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="label-os.js"></script>
+</body>
+</html>
