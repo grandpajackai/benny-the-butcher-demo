@@ -642,16 +642,16 @@ button {
 .garment-frame {
   width: 270px;
   height: 315px;
-  background: #13110f;
-  border: 1px solid rgba(242, 236, 225, 0.12);
-  padding: 16px;
+  background: transparent;
+  border: none;
+  padding: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 26px 46px rgba(0, 0, 0, 0.65);
 }
 
 .garment-frame img {
+  filter: drop-shadow(0 22px 26px rgba(0, 0, 0, 0.6));
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -1140,9 +1140,9 @@ button {
   width: 64px;
   height: 64px;
   object-fit: contain;
-  background: var(--obsidian);
-  border: 1px solid var(--rule);
-  padding: 4px;
+  background: transparent;
+  border: none;
+  padding: 0;
 }
 
 .qty-controls {
@@ -1624,4 +1624,44 @@ button {
   .metric-cell { border-right: none; border-bottom: 1px solid var(--rule); }
   .metric-cell:last-child { border-bottom: none; }
   .site-footer { padding: 24px 18px; }
+}
+
+/* Mobile polish: left-aligned single-line brand lockup, hero breathing room, rack controls below frame */
+@media (max-width: 640px) {
+  .brand-mark {
+    align-items: flex-start;
+    text-align: left;
+    min-width: 0;
+  }
+  .brand-mark .brand-title {
+    font-size: 16px;
+    white-space: nowrap;
+    text-align: left;
+  }
+  .brand-mark .brand-sub {
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    white-space: nowrap;
+    text-align: left;
+  }
+  .exec-main { padding-top: 118px; }
+  #view-boutique .rack-stage {
+    height: auto;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+  #view-boutique .rack-track {
+    position: relative;
+    inset: auto;
+    height: 392px;
+    overflow: hidden;
+    border-bottom: 1px solid var(--rule);
+  }
+  #view-boutique .steel-rail::before,
+  #view-boutique .steel-rail::after { height: 392px; }
+  #view-boutique .rack-controls {
+    position: static;
+    margin-top: 18px;
+    padding: 0 4px 6px;
+  }
 }

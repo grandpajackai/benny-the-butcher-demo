@@ -142,7 +142,7 @@ window.BSF_DATA = {
       price: 44.95,
       inStock: false,
       category: "T-Shirt",
-      image: "assets/merch/premium-limited-edition-excelsior-t-shirt.jpg",
+      image: "assets/merch/premium-limited-edition-excelsior-t-shirt.png",
       shopifyUrl: "https://www.bennythebutcher.com/products/premium-limited-edition-excelsior-t-shirt",
       note: "From the sold-out 2025 Excelsior Collection. Join the restock waitlist."
     },
@@ -153,7 +153,7 @@ window.BSF_DATA = {
       price: 58.84,
       inStock: false,
       category: "Hoodie",
-      image: "assets/merch/premium-limited-edition-pyrex-hoodie.jpg",
+      image: "assets/merch/premium-limited-edition-pyrex-hoodie.png",
       shopifyUrl: "https://www.bennythebutcher.com/products/premium-limited-edition-pyrex-hoodie",
       note: "Sold-out Excelsior Collection Pyrex edition pullover."
     },
@@ -164,7 +164,7 @@ window.BSF_DATA = {
       price: 28.98,
       inStock: false,
       category: "Headwear",
-      image: "assets/merch/premium-limited-edition-excelsior-hat.jpg",
+      image: "assets/merch/premium-limited-edition-excelsior-hat.png",
       shopifyUrl: "https://www.bennythebutcher.com/products/premium-limited-edition-excelsior-hat",
       note: "Structured embroidered silver-on-black Excelsior cap. Currently vaulted."
     },
@@ -175,7 +175,7 @@ window.BSF_DATA = {
       price: 100.00,
       inStock: false,
       category: "Hoodie",
-      image: "assets/merch/tilted-pyrex-hoodie-forest-green-yellow.jpg",
+      image: "assets/merch/tilted-pyrex-hoodie-forest-green-yellow.png",
       shopifyUrl: "https://www.bennythebutcher.com/products/tilted-pyrex-hoodie-forest-green-yellow",
       note: "Archival collector colorway — sold out across all sizes."
     }
