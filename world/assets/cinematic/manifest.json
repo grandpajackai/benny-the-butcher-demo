@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "standIn": true,
+  "note": "Temporary camera moves and plates built from assets/scenes. Replace files in desktop/ and mobile/ with final photoreal footage. Keep these filenames, or edit the paths below.",
+  "formats": {
+    "desktop": { "aspect": "16:9", "dir": "desktop/" },
+    "mobile": { "aspect": "9:16", "dir": "mobile/" }
+  },
+  "opening": [
+    {
+      "id": "arrival",
+      "clip": "opening-arrival.mp4",
+      "poster": "opening-arrival.jpg",
+      "title": "East Side Buffalo",
+      "line": "Montana Ave"
+    },
+    {
+      "id": "steps-out",
+      "clip": "opening-steps-out.mp4",
+      "poster": "opening-steps-out.jpg",
+      "title": "Benny the Butcher",
+      "line": "Black Soprano Family"
+    },
+    {
+      "id": "walk-block",
+      "clip": "opening-walk-block.mp4",
+      "poster": "opening-walk-block.jpg",
+      "title": "",
+      "line": ""
+    },
+    {
+      "id": "settle",
+      "clip": "opening-settle.mp4",
+      "poster": "opening-settle.jpg",
+      "title": "",
+      "line": ""
+    }
+  ],
+  "street": {
+    "plate": "street-playable.jpg",
+    "loop": "street-idle.mp4",
+    "wideOnMobile": true,
+    "doorways": {
+      "desktop": {
+        "boutique": { "x": 0.31, "y": 0.58, "w": 0.12, "h": 0.28, "label": "BSF Boutique" },
+        "records": { "x": 0.48, "y": 0.56, "w": 0.13, "h": 0.30, "label": "Record Store" },
+        "club": { "x": 0.74, "y": 0.52, "w": 0.16, "h": 0.34, "label": "The Social Club" }
+      },
+      "mobile": {
+        "boutique": { "x": 0.18, "y": 0.52, "w": 0.22, "h": 0.32, "label": "BSF Boutique" },
+        "records": { "x": 0.42, "y": 0.50, "w": 0.22, "h": 0.34, "label": "Record Store" },
+        "club": { "x": 0.70, "y": 0.48, "w": 0.24, "h": 0.36, "label": "The Social Club" }
+      }
+    }
+  },
+  "transitions": {
+    "boutique": { "clip": "transition-boutique.mp4", "poster": "transition-boutique.jpg" },
+    "records": { "clip": "transition-records.mp4", "poster": "transition-records.jpg" },
+    "club": { "clip": "transition-club.mp4", "poster": "transition-club.jpg" }
+  },
+  "interiors": {
+    "boutique": {
+      "plate": "boutique-interior.jpg",
+      "loop": "boutique-idle.mp4",
+      "rack": {
+        "desktop": { "x": 0.37, "y": 0.27, "w": 0.32, "h": 0.52 },
+        "mobile": { "x": 0.06, "y": 0.28, "w": 0.88, "h": 0.50 }
+      }
+    },
+    "records": {
+      "plate": "records-interior.jpg",
+      "loop": "records-idle.mp4",
+      "crate": {
+        "desktop": { "x": 0.06, "y": 0.54, "w": 0.58, "h": 0.28 },
+        "mobile": { "x": 0.04, "y": 0.56, "w": 0.90, "h": 0.26 }
+      }
+    },
+    "club": {
+      "plate": "social-club-interior.jpg",
+      "loop": "social-club-idle.mp4",
+      "wideOnMobile": true,
+      "seats": {
+        "desktop": {
+          "benny": { "x": 0.68, "y": 0.58 },
+          "fuego-base": { "x": 0.84, "y": 0.56 },
+          "rick-hyde": { "x": 0.22, "y": 0.56 },
+          "elcamino": { "x": 0.12, "y": 0.70 },
+          "ot-the-real": { "x": 0.90, "y": 0.74 },
+          "duckman": { "x": 0.08, "y": 0.82 },
+          "sule": { "x": 0.30, "y": 0.66 },
+          "flames-dot-malik": { "x": 0.74, "y": 0.70 },
+          "heem-bsf": { "x": 0.18, "y": 0.50 },
+          "loveboat-luciano": { "x": 0.88, "y": 0.50 }
+        },
+        "mobile": {
+          "benny": { "x": 0.62, "y": 0.62 },
+          "fuego-base": { "x": 0.78, "y": 0.58 },
+          "rick-hyde": { "x": 0.28, "y": 0.58 },
+          "elcamino": { "x": 0.18, "y": 0.70 },
+          "ot-the-real": { "x": 0.84, "y": 0.74 },
+          "duckman": { "x": 0.12, "y": 0.80 },
+          "sule": { "x": 0.34, "y": 0.66 },
+          "flames-dot-malik": { "x": 0.70, "y": 0.70 },
+          "heem-bsf": { "x": 0.22, "y": 0.52 },
+          "loveboat-luciano": { "x": 0.82, "y": 0.52 }
+        }
+      }
+    }
+  },
+  "characters": {
+    "benny": {
+      "closeup": null,
+      "idle": null
+    }
+  },
+  "interactions": {
+    "garmentDrag": null,
+    "recordPull": null
+  }
+}

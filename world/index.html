@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Benny the Butcher · Montana Ave — Black Soprano Family</title>
+  <meta name="description" content="A winter night on Montana Ave. Walk the block with Benny the Butcher and the Black Soprano Family." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Libre+Franklin:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230c0b0a'/%3E%3Ctext x='32' y='40' font-family='Georgia,serif' font-size='22' fill='%23f2ece1' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/world.css" />
+</head>
+<body>
+  <div id="stage" class="stage" data-scene="boot">
+    <div class="picture" id="picture">
+      <img id="plate" alt="" />
+      <video id="loop" muted playsinline loop preload="auto"></video>
+      <video id="shot" muted playsinline preload="auto"></video>
+      <div class="world-layer" id="world-layer"></div>
+    </div>
+    <canvas id="snow" aria-hidden="true"></canvas>
+    <div class="grain" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="letterbox" aria-hidden="true"></div>
+
+    <div class="titles" id="titles" hidden>
+      <p class="title-kicker" id="title-kicker"></p>
+      <h1 class="title-main" id="title-main"></h1>
+    </div>
+
+    <div class="presence" id="presence" hidden></div>
+    <div class="inspect" id="inspect" hidden></div>
+
+    <button class="quiet-mark" id="quiet-mark" type="button" aria-expanded="false" aria-controls="quiet-panel">BSF</button>
+    <div class="quiet-panel" id="quiet-panel" hidden>
+      <a href="walkthrough.html">Walkthrough</a>
+      <a href="../walkthrough.html">Executive pages</a>
+      <a href="../label-os.html">Label OS</a>
+    </div>
+  </div>
+
+  <script src="../data.js"></script>
+  <script src="js/world.js"></script>
+</body>
+</html>
