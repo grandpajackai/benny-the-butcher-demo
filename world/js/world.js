@@ -49,7 +49,6 @@
   let clubCorner = "head";
   let slideGarment = null;
   let plateAspect = 16 / 9;
-  let hostedVideos = false;
   let wideDir = "desktop/";
   const preloadCache = new Map();
   const holdCanvas = document.createElement("canvas");
@@ -64,7 +63,6 @@
   function asset(name, dir) {
     if (!name) return "";
     const folder = dir || formatDir;
-    if (name.endsWith(".mp4") && hostedVideos) return "__cursor/assets/" + folder + name;
     return "assets/cinematic/" + folder + name;
   }
 
@@ -119,6 +117,14 @@
     v.src = url;
     preloadCache.set(url, v);
     return v;
+  }
+
+  function giveClubPanRoom() {
+    if (isMobile()) return;
+    const minW = stage.clientWidth * 1.34;
+    if (picture.offsetWidth >= minW) return;
+    picture.style.width = minW + "px";
+    picture.style.height = (minW * 9 / 16) + "px";
   }
 
   function fitPicture(aspect, wide) {
@@ -509,14 +515,6 @@
 
     if (scene === "boutique") {
       const rack = rackSpec(manifest.interiors.boutique);
-      if (rack.cover) {
-        compositeCtx.save();
-        polyPath(rack.cover, w, h);
-        compositeCtx.clip();
-        compositeCtx.fillStyle = "rgba(6, 4, 3, 0.96)";
-        compositeCtx.fillRect(0, 0, w, h);
-        compositeCtx.restore();
-      }
       const isFree = (g) => (held && held.g === g) || g.el.classList.contains("is-forward") || !g.seated;
       const drawOne = (g) => {
         const img = g.image;
@@ -535,12 +533,12 @@
         compositeCtx.save();
         compositeCtx.translate(cx, rail);
         compositeCtx.rotate((g.rot || 0) * Math.PI / 180);
-        compositeCtx.shadowColor = forward ? "rgba(0,0,0,0.62)" : "rgba(0,0,0,0.38)";
-        compositeCtx.shadowBlur = forward ? 36 : 14;
-        compositeCtx.shadowOffsetY = forward ? 22 : 10;
+        compositeCtx.shadowColor = forward ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.30)";
+        compositeCtx.shadowBlur = forward ? 32 : 14;
+        compositeCtx.shadowOffsetY = forward ? 18 : 8;
         compositeCtx.filter = forward
-          ? "brightness(0.74) saturate(0.88) contrast(1.05)"
-          : "brightness(0.76) saturate(0.86) contrast(1.04)";
+          ? "brightness(0.72) sepia(0.12) saturate(0.88) contrast(1.04)"
+          : "brightness(0.70) sepia(0.14) saturate(0.84) contrast(1.02)";
         compositeCtx.drawImage(img, -dw / 2, dy - rail, dw, dh);
         compositeCtx.restore();
         g.drawW = dw;
@@ -680,6 +678,7 @@
     const wide = isMobile() && interior.wideOnMobile;
     const dir = sceneDir(wide);
     fitPicture(wide ? 16 / 9 : (isMobile() ? 9 / 16 : 16 / 9), wide);
+    if (place === "club") giveClubPanRoom();
     if (wide) {
       look.tx = look.x = -((0.503 - 0.5) * picture.offsetWidth);
       clampLook();
@@ -966,6 +965,7 @@
     } else {
       const wide = isMobile() && interior.wideOnMobile;
       fitPicture(wide ? 16 / 9 : (isMobile() ? 9 / 16 : 16 / 9), wide);
+      giveClubPanRoom();
       if (wide) {
         look.tx = look.x = -((0.503 - 0.5) * picture.offsetWidth);
         clampLook();
@@ -1007,24 +1007,6 @@
   }
 
   function inspectGarment(g) {
-    const slide = manifest.interiors.boutique.slide;
-    if (slide && g.item.id === slide.item && !g.slid && !reducedMotion) {
-      g.slid = true;
-      slideGarment = g;
-      setScene("transition");
-      compositeEl.hidden = true;
-      layer.style.visibility = "hidden";
-      playShot(slide.clip, slide.poster, formatDir, () => {
-        layer.style.visibility = "";
-        compositeEl.hidden = false;
-        setScene("boutique");
-        const interior = manifest.interiors.boutique;
-        showPlate(interior.plate, interior.loop, formatDir);
-        settleGarment(g);
-        slideGarment = null;
-      });
-      return;
-    }
     settleGarment(g);
   }
 
@@ -1273,10 +1255,13 @@
       openPresence(personById(drag.person));
     } else if (scene === "club" && (drag.kind === "look" || drag.kind === "seat") && Math.abs(totalX) > 72 && Math.abs(totalX) > Math.abs(totalY) * 1.15) {
       const maxX = Math.max(0, (picture.offsetWidth - stage.clientWidth) / 2);
-      const atEdge = clubCorner === "side" || maxX < 8
-        || (totalX < 0 && look.tx <= -maxX + 6)
-        || (totalX > 0 && look.tx >= maxX - 6);
-      if (atEdge) turnClub(clubCorner === "head" ? "side" : "head");
+      if (clubCorner === "side") {
+        if (Math.abs(totalX) > 72) turnClub("head");
+      } else if (maxX < 8) {
+        if (Math.abs(totalX) > 110) turnClub("side");
+      } else if ((drag.startLookX <= -maxX + 14 && totalX < -80) || (drag.startLookX >= maxX - 14 && totalX > 80)) {
+        turnClub("side");
+      }
     } else if (scene === "street") {
       const door = drag.door ? layer.querySelector(`[data-door="${drag.door}"]`) : nearestDoor(e.clientX);
       const towardDoor = totalY < -48 && Math.abs(totalY) > Math.abs(totalX);
@@ -1431,12 +1416,6 @@
 
   async function boot() {
     formatKey = isMobile() ? "mobile" : "desktop";
-    try {
-      const hosted = await fetch("__cursor/assets/desktop/street-idle.mp4", { method: "HEAD" });
-      hostedVideos = hosted.ok;
-    } catch (err) {
-      hostedVideos = false;
-    }
     const res = await fetch("assets/cinematic/manifest.json");
     manifest = await res.json();
     formatDir = manifest.formats[formatKey].dir;
