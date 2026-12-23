@@ -20,9 +20,9 @@ Desktop and mobile clips and plates in `assets/cinematic/` are the photoreal fil
 
 On a phone, the street and The Social Club pan across the wide plates so every doorway and every seated person can be reached. The 9:16 crops cannot show the whole block or the whole table.
 
-ElCamino, Duckman, and Loveboat Luciano are not seated in the Social Club plate. Their studio portraits are in `assets/cinematic/characters/`. They are not pasted into the filmed room, because a portrait overlay would read as a sticker rather than a person in the footage.
+In The Social Club, drag sideways to turn from Benny at the head of the table to the side corner, where ElCamino, Duckman, and Loveboat Luciano are sitting. Drag back to return to Benny. Approach a person to open Instagram or Spotify.
 
-Boutique garments are the real merch, hung on the filmed rail in the photographed light. Pulling a piece brings the real garment forward and opens the official listing. Record-store sleeves use the real album covers, seated in the filmed crate.
+Boutique garments are the photographed pieces on wooden hangers, hung on the filmed rail. Drag a piece along the rail and pull it forward. The red Carnicero hoodie plays the filmed slide, then the piece hangs forward from the rail. Record-store sleeves use the real album covers, seated in the filmed crate.
 
 ## Reachable pages
 

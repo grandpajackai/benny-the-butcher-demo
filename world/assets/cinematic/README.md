@@ -8,6 +8,6 @@ The world engine loads every clip and plate from this folder through `manifest.j
 
 Mobile street and Social Club playback use the wide desktop plate and idle loop, because the 9:16 crops leave doorways and seated people off screen.
 
-Character portraits live in `characters/`. Seated people are already in the Social Club footage. ElCamino, Duckman, and Loveboat Luciano are not in that plate and are not composited into it.
+Character portraits live in `characters/`. The head-of-table plate seats Benny with Fuego Base, Sule, Flames Dot Malik, Heem B$F, OT the Real, and Rick Hyde. The side view in `social-club-side.jpg`, reached by `club-turn-to-side.mp4`, seats ElCamino, Duckman, and Loveboat Luciano. `club-turn-to-head.mp4` is that turn played back to the head of the table.
 
-Rack overlays in `rack/` hang the real Benny garments on the photographed boutique rail. The engine draws those overlays in the filmed light, then brings the real merch photograph forward when a piece is pulled.
+`merch-hanging/` holds the photographed garments on wooden hangers. The engine hangs those on the boutique rail. `boutique-garment-slide.mp4` is the filmed pull of the red Carnicero hoodie.

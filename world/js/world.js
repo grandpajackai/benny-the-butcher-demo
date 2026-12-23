@@ -46,6 +46,8 @@
   let held = null;
   let inspectAlbum = null;
   let recordTurn = 0;
+  let clubCorner = "head";
+  let slideGarment = null;
   let plateAspect = 16 / 9;
   let wideDir = "desktop/";
   const preloadCache = new Map();
@@ -370,6 +372,52 @@
     return "../" + item.image;
   }
 
+  function hangingFile(item) {
+    const names = {
+      "excelsior-tee": "premium-limited-edition-excelsior-t-shirt",
+      "pyrex-hoodie": "premium-limited-edition-pyrex-hoodie",
+      "tilted-pyrex-hoodie": "tilted-pyrex-hoodie-forest-green-yellow",
+      "excelsior-hat": "premium-limited-edition-excelsior-hat"
+    };
+    return "assets/cinematic/merch-hanging/" + (names[item.id] || item.id) + ".webp";
+  }
+
+  function measureHook(img) {
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth || img.width;
+    c.height = img.naturalHeight || img.height;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, c.width, c.height).data;
+    for (let y = 0; y < c.height; y++) {
+      for (let x = 0; x < c.width; x++) {
+        if (data[(y * c.width + x) * 4 + 3] > 28) return y / c.height;
+      }
+    }
+    return 0.06;
+  }
+
+  function railYAt(rack, x) {
+    const pts = rack.rail || [[rack.x0, rack.y0], [rack.x1, rack.y1]];
+    if (x <= pts[0][0]) return pts[0][1];
+    if (x >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (x >= pts[i][0] && x <= pts[i + 1][0]) {
+        const t = (x - pts[i][0]) / Math.max(1e-6, pts[i + 1][0] - pts[i][0]);
+        return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t;
+      }
+    }
+    return pts[pts.length - 1][1];
+  }
+
+  function railBand(rack) {
+    const pts = rack.rail || [];
+    if (pts.length < 2) return rack.hangers;
+    const top = pts.map(([x, y]) => [x, y - 0.008]);
+    const bot = pts.map(([x, y]) => [x, y + 0.007]).reverse();
+    return top.concat(bot);
+  }
+
   function drawLitGarment(img, dw, dh, forward) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(dw));
@@ -458,66 +506,53 @@
 
     if (scene === "boutique") {
       const rack = rackSpec(manifest.interiors.boutique);
+      if (rack.cover) {
+        compositeCtx.save();
+        polyPath(rack.cover, w, h);
+        compositeCtx.clip();
+        compositeCtx.fillStyle = "rgba(6, 4, 3, 0.96)";
+        compositeCtx.fillRect(0, 0, w, h);
+        compositeCtx.restore();
+      }
       const isFree = (g) => (held && held.g === g) || g.el.classList.contains("is-forward") || !g.seated;
-      garments.forEach((g) => {
-        if (!isFree(g) && g.overlay) compositeCtx.drawImage(g.overlay, 0, 0, w, h);
-      });
-      garments.forEach((g) => {
-        if (!isFree(g)) return;
-        if (g.slot && rack.cloth) {
-          compositeCtx.save();
-          polyPath(rack.cloth, w, h);
-          compositeCtx.clip();
-          const gx = (g.slot.x0 - 0.006) * w;
-          const gy = (g.slot.y0 - 0.01) * h;
-          const gw = (g.slot.x1 - g.slot.x0 + 0.012) * w;
-          const gh = (g.slot.y1 - g.slot.y0 + 0.03) * h;
-          const gap = compositeCtx.createLinearGradient(gx, gy, gx + gw, gy);
-          gap.addColorStop(0, "rgba(8, 6, 5, 0.55)");
-          gap.addColorStop(0.5, "rgba(6, 4, 3, 0.92)");
-          gap.addColorStop(1, "rgba(8, 6, 5, 0.55)");
-          compositeCtx.fillStyle = gap;
-          compositeCtx.fillRect(gx, gy, gw, gh);
-          compositeCtx.restore();
-        }
+      const drawOne = (g) => {
         const img = g.image;
         if (!img) return;
-        const forward = g.el.classList.contains("is-forward");
-        const lift = Math.max(0, g.y - g.homeY) + Math.abs(g.x - g.homeX) * 0.18;
-        const dw = forward
-          ? Math.min(w * (isMobile() ? 0.48 : 0.19), 240)
-          : Math.min(w * (isMobile() ? 0.34 : 0.145), 186) * Math.min(1.28, 1.04 + lift / 640);
-        const dh = dw * ((img.naturalHeight || img.height) / Math.max(1, img.naturalWidth || img.width));
-        const dx = g.x + g.drawW / 2 - dw / 2;
-        const dy = g.y;
-        const cx = dx + dw / 2;
+        const forward = g.el.classList.contains("is-forward") || (held && held.g === g);
+        const pull = Math.max(0, Math.min(1, (g.y - g.homeY) / Math.max(40, h * 0.12)));
+        const hang = rack.hang || { drop: 0.56 };
+        const seatedH = h * hang.drop;
+        const forwardH = Math.min(h * (isMobile() ? 0.58 : 0.70), seatedH * 1.32);
+        const dh = seatedH + (forwardH - seatedH) * (forward ? 1 : pull);
+        const dw = dh * ((img.naturalWidth || img.width) / Math.max(1, img.naturalHeight || img.height));
+        const cx = (forward || !g.seated ? g.x + g.drawW / 2 : g.homeX + g.hangW / 2);
+        const rail = railYAt(rack, cx / w) * h;
+        const hook = (g.hook || 0.06) * dh;
+        const dy = rail - hook + (forward ? h * 0.012 : 0);
         compositeCtx.save();
-        compositeCtx.translate(cx, dy);
+        compositeCtx.translate(cx, rail);
         compositeCtx.rotate((g.rot || 0) * Math.PI / 180);
-        compositeCtx.strokeStyle = "rgba(92, 74, 48, 0.7)";
-        compositeCtx.lineWidth = 1.4;
-        compositeCtx.beginPath();
-        compositeCtx.arc(0, -dw * 0.06, dw * 0.05, Math.PI * 0.15, Math.PI * 1.18);
-        compositeCtx.stroke();
-        compositeCtx.strokeStyle = "rgba(62, 42, 24, 0.9)";
-        compositeCtx.lineWidth = 3.2;
-        compositeCtx.beginPath();
-        compositeCtx.moveTo(0, 0);
-        compositeCtx.quadraticCurveTo(-dw * 0.2, dw * 0.05, -dw * 0.4, dw * 0.14);
-        compositeCtx.moveTo(0, 0);
-        compositeCtx.quadraticCurveTo(dw * 0.2, dw * 0.05, dw * 0.4, dw * 0.14);
-        compositeCtx.stroke();
+        compositeCtx.shadowColor = forward ? "rgba(0,0,0,0.62)" : "rgba(0,0,0,0.38)";
+        compositeCtx.shadowBlur = forward ? 36 : 14;
+        compositeCtx.shadowOffsetY = forward ? 22 : 10;
+        compositeCtx.filter = forward
+          ? "brightness(0.74) saturate(0.88) contrast(1.05)"
+          : "brightness(0.76) saturate(0.86) contrast(1.04)";
+        compositeCtx.drawImage(img, -dw / 2, dy - rail, dw, dh);
         compositeCtx.restore();
-        compositeCtx.save();
-        compositeCtx.shadowColor = "rgba(0,0,0,0.72)";
-        compositeCtx.shadowBlur = 22;
-        compositeCtx.shadowOffsetY = 16;
-        compositeCtx.translate(cx, dy);
-        compositeCtx.rotate((g.rot || 0) * Math.PI / 180);
-        compositeCtx.drawImage(drawLitGarment(img, dw, dh, forward), -dw / 2, dw * 0.1, dw, dh);
-        compositeCtx.restore();
+        g.drawW = dw;
+        g.drawH = dh;
+        g.hangW = dw;
+      };
+      garments.forEach((g) => {
+        if (!isFree(g)) drawOne(g);
       });
-      drawPlateClip(rack.hangers, w, h);
+      if (rack.base) drawPlateClip(rack.base, w, h);
+      drawPlateClip(railBand(rack), w, h);
+      garments.forEach((g) => {
+        if (isFree(g)) drawOne(g);
+      });
+      drawPlateClip(railBand(rack), w, h);
     }
 
     if (scene === "records") {
@@ -658,8 +693,14 @@
       setAmbience("room");
     } else {
       setScene("club");
+      clubCorner = "head";
       buildClub(interior);
       setAmbience("club");
+      const side = interior.side;
+      if (side) {
+        preload(asset(side.turnToSide.clip));
+        preload(asset(side.loop, isMobile() ? formatDir : formatDir));
+      }
     }
   }
 
@@ -679,11 +720,16 @@
   function buildRack(interior, dir) {
     const rack = rackSpec(interior);
     compositeEl.hidden = false;
+    slideGarment = null;
     loadImage(asset(interior.plate, dir)).then((img) => {
       plateImage = img;
     });
-    const slots = rack.slots || [];
-    const items = DATA.merch.filter((item) => item.category !== "Headwear").slice(0, slots.length || 12);
+    const slide = interior.slide;
+    if (slide) {
+      preload(asset(slide.clip));
+      preload(asset(slide.poster));
+    }
+    const items = DATA.merch.filter((item) => item.category !== "Headwear").slice(0, 12);
     items.forEach((item, i) => {
       const el = document.createElement("div");
       el.className = "garment";
@@ -695,23 +741,25 @@
         item,
         i,
         image: null,
-        overlay: null,
-        slot: slots[i] || null,
+        hook: 0.06,
+        slot: null,
         x: 0,
         y: 0,
         homeX: 0,
         homeY: 0,
         drawW: 120,
         drawH: 220,
+        hangW: 120,
         rot: 0,
-        seated: true
+        spin: 0,
+        seated: true,
+        slid: false
       };
-      loadImage(merchFile(item)).then((loaded) => {
+      loadImage(hangingFile(item)).then((loaded) => {
+        if (!loaded) return;
         g.image = loaded;
+        g.hook = measureHook(loaded);
         layoutRack(rackSpec(interior), false);
-      });
-      loadImage(rackOverlay(item)).then((loaded) => {
-        g.overlay = loaded;
       });
       garments.push(g);
     });
@@ -721,24 +769,29 @@
   function layoutRack(rack, snap) {
     const W = layer.clientWidth;
     const H = layer.clientHeight;
-    const slots = rack.slots || [];
+    const hang = rack.hang || { x0: rack.x0, x1: rack.x1, drop: 0.56 };
+    const n = Math.max(1, garments.length);
     garments.forEach((g, i) => {
-      const slot = slots[i] || g.slot;
-      g.slot = slot;
-      if (!slot) return;
-      const homeX = slot.x0 * W;
-      const homeY = slot.y0 * H;
-      const gw = (slot.x1 - slot.x0) * W;
-      const gh = (slot.y1 - slot.y0) * H;
-      g.drawW = gw;
-      g.drawH = gh;
-      g.homeX = homeX;
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      const cx = (hang.x0 + (hang.x1 - hang.x0) * t) * W;
+      const dh = H * hang.drop;
+      const aspect = g.image
+        ? (g.image.naturalWidth || g.image.width) / Math.max(1, g.image.naturalHeight || g.image.height)
+        : 0.78;
+      const dw = dh * aspect;
+      const rail = railYAt(rack, cx / W) * H;
+      const homeY = rail - (g.hook || 0.06) * dh;
+      g.hangW = dw;
+      g.drawW = dw;
+      g.drawH = dh;
+      g.homeX = cx - dw / 2;
       g.homeY = homeY;
-      g.el.style.width = gw + "px";
-      g.el.style.height = gh + "px";
+      g.el.style.width = Math.max(36, dw * 0.42) + "px";
+      g.el.style.height = dh + "px";
       g.el.style.zIndex = String(10 + i);
-      g.el.style.transform = `translate3d(${g.homeX.toFixed(1)}px, ${g.homeY.toFixed(1)}px, 0)`;
-      if (snap) {
+      const hitX = cx - Math.max(36, dw * 0.42) / 2;
+      g.el.style.transform = `translate3d(${hitX.toFixed(1)}px, ${homeY.toFixed(1)}px, 0)`;
+      if (snap || g.seated) {
         g.x = g.homeX;
         g.y = g.homeY;
         g.seated = true;
@@ -834,8 +887,16 @@
     return [BENNY].concat(DATA.roster);
   }
 
+  function clubSeats(interior) {
+    if (clubCorner === "side" && interior.side) {
+      const seats = interior.side.seats || {};
+      return seats[formatKey] || seats.desktop || {};
+    }
+    return interior.seats || {};
+  }
+
   function buildClub(interior) {
-    const seats = interior.seats || {};
+    const seats = clubSeats(interior);
     clubPeople().forEach((person) => {
       const seat = seats[person.id];
       if (!seat) return;
@@ -877,26 +938,91 @@
     layer.querySelectorAll(".seat").forEach((el) => {
       el.classList.toggle("is-active", el.dataset.person === person.id);
     });
-    const seat = manifest.interiors.club.seats[person.id];
-    if (seat) {
+    const seat = clubSeats(manifest.interiors.club)[person.id];
+    if (seat && clubCorner !== "side") {
       look.tx = -((seat.head[0] - 0.5) * picture.offsetWidth);
       look.ty = -((seat.head[1] - 0.46) * picture.offsetHeight);
       clampLook();
       stage.style.setProperty("--look-z", "1.06");
+    } else {
+      stage.style.setProperty("--look-z", "1.04");
     }
   }
 
-  function inspectGarment(g) {
+  function showClubCorner(corner) {
+    const interior = manifest.interiors.club;
+    clubCorner = corner;
+    hideOverlays();
+    clearLayer();
+    look.tx = look.ty = look.x = look.y = 0;
+    stage.style.setProperty("--look-z", "1");
+    if (corner === "side") {
+      const wide = false;
+      fitPicture(isMobile() ? 9 / 16 : 16 / 9, wide);
+      showPlate(interior.side.plate, interior.side.loop, formatDir);
+    } else {
+      const wide = isMobile() && interior.wideOnMobile;
+      fitPicture(wide ? 16 / 9 : (isMobile() ? 9 / 16 : 16 / 9), wide);
+      if (wide) {
+        look.tx = look.x = -((0.503 - 0.5) * picture.offsetWidth);
+        clampLook();
+        look.x = look.tx;
+      }
+      showPlate(interior.plate, interior.loop, sceneDir(wide));
+    }
+    setScene("club");
+    buildClub(interior);
+    setAmbience("club");
+  }
+
+  function turnClub(corner) {
+    const interior = manifest.interiors.club;
+    const side = interior.side;
+    if (!side || scene !== "club" || clubCorner === corner) return;
+    const shot = corner === "side" ? side.turnToSide : side.turnToHead;
+    const dir = corner === "side" || clubCorner === "side" ? formatDir : sceneDir(isMobile() && interior.wideOnMobile);
+    setScene("transition");
+    clearLayer();
+    hideOverlays();
+    showTitles("", "");
+    fitPicture(isMobile() ? 9 / 16 : 16 / 9, false);
+    look.tx = look.ty = look.x = look.y = 0;
+    playShot(shot.clip, shot.poster, formatDir, () => showClubCorner(corner));
+  }
+
+  function settleGarment(g) {
     presenceEl.hidden = true;
     inspectEl.hidden = false;
     const item = g.item;
     g.seated = false;
     g.el.classList.add("is-forward");
-    hangersEl.style.zIndex = "3";
+    g.spin = (g.spin || 0) + 1.6;
     inspectEl.innerHTML = `
       <h2>${item.title}</h2>
       <a href="${item.shopifyUrl}" target="_blank" rel="noopener">Shop</a>
     `;
+  }
+
+  function inspectGarment(g) {
+    const slide = manifest.interiors.boutique.slide;
+    if (slide && g.item.id === slide.item && !g.slid && !reducedMotion) {
+      g.slid = true;
+      slideGarment = g;
+      setScene("transition");
+      compositeEl.hidden = true;
+      layer.style.visibility = "hidden";
+      playShot(slide.clip, slide.poster, formatDir, () => {
+        layer.style.visibility = "";
+        compositeEl.hidden = false;
+        setScene("boutique");
+        const interior = manifest.interiors.boutique;
+        showPlate(interior.plate, interior.loop, formatDir);
+        settleGarment(g);
+        slideGarment = null;
+      });
+      return;
+    }
+    settleGarment(g);
   }
 
   function inspectRecord(sleeve) {
@@ -983,7 +1109,23 @@
     }
     if (scene === "transition" || scene === "boot") return;
 
-    const garmentEl = e.target.closest(".garment");
+    let garmentEl = e.target.closest(".garment");
+    if (scene === "boutique") {
+      const p0 = layerPoint(e);
+      let best = null;
+      let bestDist = Infinity;
+      garments.forEach((g) => {
+        const cx = g.homeX + g.hangW / 2;
+        const cy = g.homeY + g.drawH * 0.42;
+        const dist = Math.hypot(p0.x - cx, (p0.y - cy) * 0.35);
+        const hitW = Math.max(28, g.hangW * 0.38);
+        if (Math.abs(p0.x - cx) <= hitW && p0.y >= g.homeY - 8 && p0.y <= g.homeY + g.drawH && dist < bestDist) {
+          bestDist = dist;
+          best = g.el;
+        }
+      });
+      if (best) garmentEl = best;
+    }
     const sleeveEl = e.target.closest(".sleeve");
     const seatEl = e.target.closest(".seat");
     const doorEl = e.target.closest(".doorway");
@@ -1004,11 +1146,9 @@
       const g = garments[Number(garmentEl.dataset.index)];
       const p = layerPoint(e);
       garments.forEach((other) => other.el.classList.remove("is-forward"));
-      const box = garmentEl.getBoundingClientRect();
-      const layerBox = layer.getBoundingClientRect();
       g.seated = false;
-      g.x = box.left - layerBox.left;
-      g.y = box.top - layerBox.top;
+      g.x = g.homeX;
+      g.y = g.homeY;
       held = { type: "garment", g, ox: p.x - g.x, oy: p.y - g.y };
       g.el.classList.add("is-held");
       g.el.style.zIndex = "30";
@@ -1128,6 +1268,12 @@
       held = null;
     } else if (drag.kind === "seat" && !drag.moved) {
       openPresence(personById(drag.person));
+    } else if (scene === "club" && (drag.kind === "look" || drag.kind === "seat") && Math.abs(totalX) > 72 && Math.abs(totalX) > Math.abs(totalY) * 1.15) {
+      const maxX = Math.max(0, (picture.offsetWidth - stage.clientWidth) / 2);
+      const atEdge = clubCorner === "side" || maxX < 8
+        || (totalX < 0 && look.tx <= -maxX + 6)
+        || (totalX > 0 && look.tx >= maxX - 6);
+      if (atEdge) turnClub(clubCorner === "head" ? "side" : "head");
     } else if (scene === "street") {
       const door = drag.door ? layer.querySelector(`[data-door="${drag.door}"]`) : nearestDoor(e.clientX);
       const towardDoor = totalY < -48 && Math.abs(totalY) > Math.abs(totalX);
@@ -1150,24 +1296,34 @@
       const rack = rackSpec(manifest.interiors.boutique);
       garments.forEach((g) => {
         if (g.el.classList.contains("is-forward")) {
-          const tx = layer.clientWidth * (isMobile() ? 0.5 : 0.40) - g.drawW / 2;
-          const ty = layer.clientHeight * (isMobile() ? 0.18 : 0.20);
-          g.x += (tx - g.x) * 0.14;
-          g.y += (ty - g.y) * 0.14;
+          const tx = layer.clientWidth * (isMobile() ? 0.5 : 0.42) - g.drawW / 2;
+          g.x += (tx - g.x) * 0.12;
+          g.y += (g.homeY - g.y) * 0.12;
         } else if (!(held && held.g === g)) {
           g.x += (g.homeX - g.x) * 0.16;
           g.y += (g.homeY - g.y) * 0.16;
           if (Math.hypot(g.homeX - g.x, g.homeY - g.y) < 2) g.seated = true;
         }
+        if (!(held && held.g === g)) {
+          g.spin = (g.spin || 0) + (-(g.rot || 0) * 0.08);
+          g.spin *= 0.9;
+          g.rot = (g.rot || 0) + g.spin;
+          if (Math.abs(g.rot) < 0.04 && Math.abs(g.spin) < 0.04) {
+            g.rot = 0;
+            g.spin = 0;
+          }
+        }
         const free = (held && held.g === g) || g.el.classList.contains("is-forward") || !g.seated;
-        const hw = free ? g.drawW : g.drawW;
-        g.el.style.width = hw + "px";
+        const hitW = Math.max(40, (free ? g.drawW : g.hangW) * (free ? 0.72 : 0.46));
+        const cx = (free ? g.x + g.drawW / 2 : g.homeX + g.hangW / 2);
+        g.el.style.width = hitW + "px";
         g.el.style.height = g.drawH + "px";
-        g.el.style.transform = `translate3d(${(free ? g.x : g.homeX).toFixed(1)}px, ${(free ? g.y : g.homeY).toFixed(1)}px, 0)`;
+        g.el.style.transform = `translate3d(${(cx - hitW / 2).toFixed(1)}px, ${(free ? g.y : g.homeY).toFixed(1)}px, 0)`;
       });
-      if (rack && garments.length && garments[0].slot) {
-        const expectY = garments[0].slot.y0 * layer.clientHeight;
-        if (Math.abs(garments[0].homeY - expectY) > 4) layoutRack(rack, false);
+      if (rack && garments.length) {
+        const hang = rack.hang || { drop: 0.56 };
+        const expectH = layer.clientHeight * hang.drop;
+        if (Math.abs(garments[0].drawH - expectH) > 8 && garments[0].seated) layoutRack(rack, false);
       }
       renderComposite();
     }

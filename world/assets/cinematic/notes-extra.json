@@ -1,0 +1,79 @@
+{
+ "package": "web-extra.zip - new assets for the Benny cinematic world (boutique hanging garments + Social Club side view)",
+ "merch_hanging": {
+  "masters": "/workspace/benny-cinematic/merch-hanging/<item>.png (transparent PNG, garment + wooden hanger, cropped to content)",
+  "in_zip": "merch-hanging/<item>.webp (lossless alpha, quality 90; visually identical to PNG, alpha unchanged)",
+  "items": [
+   "84-world-champ-hoodie",
+   "84-world-champ-t-shirt",
+   "butcher-racing-long-sleeve",
+   "carnicero-hoodie-red",
+   "carnicero-hoodie",
+   "carnicero-tee-black",
+   "carnicero-tee-red",
+   "monaco-hoodie",
+   "premium-limited-edition-excelsior-hat",
+   "premium-limited-edition-excelsior-t-shirt",
+   "premium-limited-edition-pyrex-hoodie",
+   "thank-god-i-made-it-hoodie",
+   "the-butcher-coming-halloween-hoodie",
+   "tilted-pyrex-hoodie-forest-green-yellow"
+  ],
+  "method": "GenerateImage with the real merch cutout + plate-boutique.jpg as references, on plain grey; cut out with isnet-general-use + alpha matting; warm tungsten grade (exposure 0.78, RGB gain 1.06/0.97/0.82) to sit in the dark boutique.",
+  "clip": "merch-hanging/clip/<device>/boutique-garment-slide.mp4 (+ .jpg poster): red CARNICERO hoodie slides along the rail and is lifted forward. Desktop 1280x720; mobile 720x1280 center crop."
+ },
+ "club_side": {
+  "stills": {
+   "desktop": "club-side/social-club-side.jpg (1280x720)",
+   "mobile": "club-side/social-club-side-9x16.jpg (720x1280)"
+  },
+  "clips": {
+   "club-side-idle": "idle loop-style clip of the side view (starts and ends on the side view)",
+   "club-turn-to-side": "turn from the lived-in club plate to the side view; ends on the side view"
+  },
+  "faces_normalized_xyxy": {
+   "desktop": {
+    "elcamino": [
+     0.217,
+     0.265,
+     0.291,
+     0.47
+    ],
+    "duckman": [
+     0.448,
+     0.288,
+     0.523,
+     0.474
+    ],
+    "loveboat-luciano": [
+     0.716,
+     0.264,
+     0.792,
+     0.476
+    ]
+   },
+   "mobile": {
+    "elcamino": [
+     0.134,
+     0.362,
+     0.267,
+     0.466
+    ],
+    "duckman": [
+     0.454,
+     0.365,
+     0.586,
+     0.47
+    ],
+    "loveboat-luciano": [
+     0.738,
+     0.363,
+     0.878,
+     0.478
+    ]
+   }
+  },
+  "likeness": "Generated with the three portraits as references, then each face replaced with its portrait identity using the local face-swap pipeline. Final still similarity to portraits: desktop ElCamino 0.95, Duckman 0.96, Loveboat 0.91; mobile 0.95, 0.95, 0.90."
+ },
+ "encoding": "H.264, yuv420p, faststart, no audio, 24 fps, 6.04 s"
+}
