@@ -12,7 +12,7 @@ python3 -m http.server 8080
 
 Open [http://localhost:8080/world/](http://localhost:8080/world/).
 
-The engine reads `../data.js` and the merch and album photographs in `../assets/`.
+The engine reads the roster and album data, and the album covers in `assets/albums/`.
 
 ## Footage
 

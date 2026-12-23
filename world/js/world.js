@@ -49,6 +49,7 @@
   let clubCorner = "head";
   let slideGarment = null;
   let plateAspect = 16 / 9;
+  let hostedVideos = false;
   let wideDir = "desktop/";
   const preloadCache = new Map();
   const holdCanvas = document.createElement("canvas");
@@ -62,7 +63,9 @@
 
   function asset(name, dir) {
     if (!name) return "";
-    return "assets/cinematic/" + (dir || formatDir) + name;
+    const folder = dir || formatDir;
+    if (name.endsWith(".mp4") && hostedVideos) return "__cursor/assets/" + folder + name;
+    return "assets/cinematic/" + folder + name;
   }
 
   function sceneDir(wide) {
@@ -845,7 +848,7 @@
       const el = document.createElement("div");
       el.className = "sleeve";
       el.dataset.index = String(i);
-      el.innerHTML = `<img src="../${album.cover}" alt="${album.title}" />`;
+      el.innerHTML = `<img src="${album.cover}" alt="${album.title}" />`;
       layer.appendChild(el);
       const xs = slot.quad.map((p) => p[0]);
       const ys = slot.quad.map((p) => p[1]);
@@ -871,7 +874,7 @@
         sh: Math.max(120, sh),
         seated: true
       };
-      loadImage("../" + album.cover).then((img) => {
+      loadImage(album.cover).then((img) => {
         sleeve.image = img;
       });
       sleeves.push(sleeve);
@@ -1428,6 +1431,12 @@
 
   async function boot() {
     formatKey = isMobile() ? "mobile" : "desktop";
+    try {
+      const hosted = await fetch("__cursor/assets/desktop/street-idle.mp4", { method: "HEAD" });
+      hostedVideos = hosted.ok;
+    } catch (err) {
+      hostedVideos = false;
+    }
     const res = await fetch("assets/cinematic/manifest.json");
     manifest = await res.json();
     formatDir = manifest.formats[formatKey].dir;
