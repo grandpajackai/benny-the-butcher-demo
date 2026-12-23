@@ -2,28 +2,12 @@
 
 The world engine loads every clip and plate from this folder through `manifest.json`.
 
-Current files in `desktop/` and `mobile/` are **temporary stand-ins**. They are camera moves and crops of the existing scene photographs in `assets/scenes`. They are not the final photoreal filmed cutscenes.
+`standIn` is false. Desktop files are 1280x720. Mobile clips are 720x1280. Some mobile plates are the matching 9:16 crops.
 
-## Swap in final footage
+`notes.json` stores normalized `[x0, y0, x1, y1]` boxes and `[x, y]` points. The manifest copies the hit areas the engine uses.
 
-1. Drop desktop 16:9 files into `desktop/`.
-2. Drop mobile 9:16 files into `mobile/`.
-3. Keep the filenames listed in `manifest.json`, or update the paths in that file.
-4. Set `"standIn": false` after the real plates and clips are in place.
-5. Optional roles, when the asset pass delivers them:
-   - `characters.<id>.closeup` and `characters.<id>.idle`
-   - `interactions.garmentDrag` and `interactions.recordPull`
+Mobile street and Social Club playback use the wide desktop plate and idle loop, because the 9:16 crops leave doorways and seated people off screen.
 
-Expected roles:
+Character portraits live in `characters/`. Seated people are already in the Social Club footage. ElCamino, Duckman, and Loveboat Luciano are not in that plate and are not composited into it.
 
-- Opening: arrival, Benny steps out, walk down the block, settle into standing street view
-- Street playable plate with three doorways
-- Boutique interior with a clothing rack
-- Record store interior with vinyl crates
-- Social Club interior with Benny and the crew seated
-- Transition clips from the street into each interior
-- Idle loops of characters in the Social Club
-- Character close-ups
-- Optional interaction footage for dragging garments and pulling records
-
-Desktop should be 16:9. Mobile should be 9:16. Compress video (H.264, faststart) and keep clips short enough to preload the next shot.
+Rack overlays in `rack/` hang the real Benny garments on the photographed boutique rail. The engine draws those overlays in the filmed light, then brings the real merch photograph forward when a piece is pulled.

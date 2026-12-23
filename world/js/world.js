@@ -6,6 +6,13 @@
   const plateEl = document.getElementById("plate");
   const loopEl = document.getElementById("loop");
   const shotEl = document.getElementById("shot");
+  const foreEl = document.getElementById("fore");
+  const shadeEl = document.getElementById("shade");
+  const hangersEl = document.getElementById("hangers");
+  const compositeEl = document.getElementById("composite");
+  const compositeCtx = compositeEl.getContext("2d");
+  const imageCache = new Map();
+  let plateImage = null;
   const layer = document.getElementById("world-layer");
   const titles = document.getElementById("titles");
   const titleKicker = document.getElementById("title-kicker");
@@ -14,7 +21,6 @@
   const inspectEl = document.getElementById("inspect");
   const quietMark = document.getElementById("quiet-mark");
   const quietPanel = document.getElementById("quiet-panel");
-  const snowCanvas = document.getElementById("snow");
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const BENNY = {
@@ -40,16 +46,25 @@
   let held = null;
   let inspectAlbum = null;
   let recordTurn = 0;
-  let raf = 0;
+  let plateAspect = 16 / 9;
+  let wideDir = "desktop/";
   const preloadCache = new Map();
+  const holdCanvas = document.createElement("canvas");
+
+  let audioCtx = null;
+  let ambience = null;
 
   function isMobile() {
     return window.innerWidth < 820 || window.innerHeight > window.innerWidth;
   }
 
-  function asset(name) {
+  function asset(name, dir) {
     if (!name) return "";
-    return "assets/cinematic/" + formatDir + name;
+    return "assets/cinematic/" + (dir || formatDir) + name;
+  }
+
+  function sceneDir(wide) {
+    return wide ? wideDir : formatDir;
   }
 
   function setScene(name) {
@@ -73,12 +88,21 @@
     presenceEl.innerHTML = "";
     inspectEl.innerHTML = "";
     if (inspectAlbum) {
-      inspectAlbum.el.style.setProperty("--sw", inspectAlbum.sw + "px");
+      inspectAlbum.pulled = 0;
       inspectAlbum.x = inspectAlbum.homeX;
       inspectAlbum.y = inspectAlbum.homeY;
-      inspectAlbum.rot = -12 + (inspectAlbum.i % 3) * 5;
+      inspectAlbum.rot = inspectAlbum.homeRot;
+      inspectAlbum.el.classList.remove("is-pulled");
     }
     inspectAlbum = null;
+    garments.forEach((g) => {
+      g.el.classList.remove("is-forward", "is-held");
+      g.seated = true;
+      g.x = g.homeX;
+      g.y = g.homeY;
+    });
+    if (hangersEl) hangersEl.style.zIndex = "5";
+    stage.style.setProperty("--look-z", "1");
   }
 
   function preload(url) {
@@ -92,11 +116,57 @@
     return v;
   }
 
-  function playShot(src, poster, onEnded) {
+  function fitPicture(aspect, wide) {
+    plateAspect = aspect;
+    const sw = stage.clientWidth;
+    const sh = stage.clientHeight;
+    let w;
+    let h;
+    if (wide) {
+      h = sh;
+      w = h * aspect;
+      if (w < sw) {
+        w = sw;
+        h = w / aspect;
+      }
+    } else if (sw / sh > aspect) {
+      w = sw * 1.04;
+      h = w / aspect;
+    } else {
+      h = sh * 1.04;
+      w = h * aspect;
+    }
+    picture.style.width = w + "px";
+    picture.style.height = h + "px";
+    stage.classList.toggle("is-wide", !!wide);
+  }
+
+  function holdFrame(video) {
+    if (!video.videoWidth) return;
+    holdCanvas.width = video.videoWidth;
+    holdCanvas.height = video.videoHeight;
+    holdCanvas.getContext("2d").drawImage(video, 0, 0);
+    plateEl.src = holdCanvas.toDataURL("image/jpeg", 0.9);
+    plateEl.classList.remove("is-off");
+  }
+
+  function revealWhenPainted(video, done) {
+    const paint = () => {
+      video.classList.add("is-on");
+      plateEl.classList.add("is-off");
+      if (done) done();
+    };
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(paint);
+    else window.setTimeout(paint, 40);
+  }
+
+  function playShot(src, poster, dir, onEnded) {
     loopEl.classList.remove("is-on");
     loopEl.pause();
-    plateEl.src = asset(poster);
-    plateEl.classList.remove("is-off");
+    if (!shotEl.classList.contains("is-on")) {
+      plateEl.src = asset(poster, dir);
+      plateEl.classList.remove("is-off");
+    }
 
     if (reducedMotion || !src) {
       shotEl.classList.remove("is-on");
@@ -104,61 +174,74 @@
       return;
     }
 
-    shotEl.src = asset(src);
-    shotEl.classList.add("is-on");
-    plateEl.classList.add("is-off");
-    const finish = () => {
-      shotEl.removeEventListener("ended", finish);
-      onEnded();
-    };
-    shotEl.addEventListener("ended", finish);
-    const play = shotEl.play();
-    if (play && play.catch) {
-      play.catch(() => {
+    const url = asset(src, dir);
+    const start = () => {
+      shotEl.src = url;
+      const finish = () => {
+        shotEl.removeEventListener("ended", finish);
+        holdFrame(shotEl);
         shotEl.classList.remove("is-on");
-        plateEl.classList.remove("is-off");
-        window.setTimeout(onEnded, 1400);
-      });
-    }
+        onEnded();
+      };
+      shotEl.addEventListener("ended", finish);
+      const play = shotEl.play();
+      if (play && play.then) {
+        play.then(() => revealWhenPainted(shotEl)).catch(() => {
+          shotEl.classList.remove("is-on");
+          plateEl.classList.remove("is-off");
+          window.setTimeout(onEnded, 1400);
+        });
+      } else {
+        revealWhenPainted(shotEl);
+      }
+    };
+
+    if (shotEl.classList.contains("is-on") && shotEl.videoWidth) holdFrame(shotEl);
+    shotEl.classList.remove("is-on");
+    start();
   }
 
-  function showPlate(plateName, loopName) {
-    shotEl.classList.remove("is-on");
+  function showPlate(plateName, loopName, dir) {
     shotEl.pause();
-    plateEl.src = asset(plateName);
+    plateEl.src = asset(plateName, dir);
     plateEl.classList.remove("is-off");
-    const wideStill = stage.classList.contains("is-wide");
-    if (!reducedMotion && loopName && !wideStill) {
-      loopEl.src = asset(loopName);
-      loopEl.classList.add("is-on");
-      plateEl.classList.add("is-off");
-      loopEl.play().catch(() => {
-        loopEl.classList.remove("is-on");
-        plateEl.classList.remove("is-off");
-      });
+    if (!reducedMotion && loopName) {
+      const url = asset(loopName, dir);
+      const begin = () => {
+        loopEl.classList.add("is-on");
+        revealWhenPainted(loopEl, () => {
+          shotEl.classList.remove("is-on");
+        });
+      };
+      if (loopEl.src.endsWith(url) && loopEl.readyState >= 2) {
+        loopEl.play().then(begin).catch(() => {});
+      } else {
+        loopEl.src = url;
+        loopEl.play().then(begin).catch(() => {
+          loopEl.classList.remove("is-on");
+          plateEl.classList.remove("is-off");
+          shotEl.classList.remove("is-on");
+        });
+      }
     } else {
       loopEl.classList.remove("is-on");
       loopEl.pause();
+      shotEl.classList.remove("is-on");
       plateEl.classList.remove("is-off");
     }
   }
 
   function applyLook() {
-    look.x += (look.tx - look.x) * 0.12;
-    look.y += (look.ty - look.y) * 0.12;
+    look.x += (look.tx - look.x) * 0.14;
+    look.y += (look.ty - look.y) * 0.14;
     stage.style.setProperty("--look-x", look.x.toFixed(2) + "px");
     stage.style.setProperty("--look-y", look.y.toFixed(2) + "px");
   }
 
   function clampLook() {
-    const maxX = stage.classList.contains("is-wide")
-      ? Math.max(0, picture.offsetWidth - stage.clientWidth)
-      : stage.clientWidth * 0.08;
-    const maxY = stage.clientHeight * 0.06;
-    look.tx = Math.max(-maxX, Math.min(stage.classList.contains("is-wide") ? 0 : maxX, look.tx));
-    if (stage.classList.contains("is-wide")) {
-      look.tx = Math.max(-(picture.offsetWidth - stage.clientWidth), Math.min(0, look.tx));
-    }
+    const maxX = Math.max(0, (picture.offsetWidth - stage.clientWidth) / 2);
+    const maxY = Math.max(0, (picture.offsetHeight - stage.clientHeight) / 2);
+    look.tx = Math.max(-maxX, Math.min(maxX, look.tx));
     look.ty = Math.max(-maxY, Math.min(maxY, look.ty));
   }
 
@@ -167,29 +250,354 @@
     garments = [];
     sleeves = [];
     held = null;
+    foreEl.hidden = true;
+    foreEl.style.zIndex = "5";
+    foreEl.removeAttribute("src");
+    shadeEl.hidden = true;
+    hangersEl.hidden = true;
+    shadeEl.removeAttribute("src");
+    hangersEl.removeAttribute("src");
+    compositeEl.hidden = true;
+    plateImage = null;
   }
 
-  function doorwayMap() {
-    const maps = manifest.street.doorways;
-    if (stage.classList.contains("is-wide")) return maps.desktop;
-    return maps[formatKey] || maps.desktop;
+  function loadImage(src) {
+    if (!src) return Promise.resolve(null);
+    if (imageCache.has(src)) return imageCache.get(src);
+    const pending = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+    imageCache.set(src, pending);
+    return pending;
   }
 
-  function enterStreet() {
+  function sizeComposite() {
+    const w = Math.max(1, picture.clientWidth);
+    const h = Math.max(1, picture.clientHeight);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (compositeEl.width !== Math.round(w * dpr) || compositeEl.height !== Math.round(h * dpr)) {
+      compositeEl.width = Math.round(w * dpr);
+      compositeEl.height = Math.round(h * dpr);
+    }
+    compositeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w, h };
+  }
+
+  function polyPath(points, w, h) {
+    compositeCtx.beginPath();
+    points.forEach((p, i) => {
+      const x = p[0] * w;
+      const y = p[1] * h;
+      if (i === 0) compositeCtx.moveTo(x, y);
+      else compositeCtx.lineTo(x, y);
+    });
+    compositeCtx.closePath();
+  }
+
+  function pictureSource() {
+    if (loopEl.classList.contains("is-on") && loopEl.videoWidth) return loopEl;
+    if (shotEl.classList.contains("is-on") && shotEl.videoWidth) return shotEl;
+    if (plateImage) return plateImage;
+    if (plateEl.naturalWidth) return plateEl;
+    return null;
+  }
+
+  function drawPlateClip(points, w, h) {
+    const src = pictureSource();
+    if (!src || !points) return;
+    compositeCtx.save();
+    polyPath(points, w, h);
+    compositeCtx.clip();
+    compositeCtx.drawImage(src, 0, 0, w, h);
+    compositeCtx.restore();
+  }
+
+  function drawTriangle(img, s0, s1, s2, d0, d1, d2) {
+    compositeCtx.save();
+    compositeCtx.beginPath();
+    compositeCtx.moveTo(d0[0], d0[1]);
+    compositeCtx.lineTo(d1[0], d1[1]);
+    compositeCtx.lineTo(d2[0], d2[1]);
+    compositeCtx.closePath();
+    compositeCtx.clip();
+    const denom = s0[0] * (s1[1] - s2[1]) + s1[0] * (s2[1] - s0[1]) + s2[0] * (s0[1] - s1[1]);
+    if (Math.abs(denom) < 1e-6) {
+      compositeCtx.restore();
+      return;
+    }
+    const m11 = (d0[0] * (s1[1] - s2[1]) + d1[0] * (s2[1] - s0[1]) + d2[0] * (s0[1] - s1[1])) / denom;
+    const m12 = (d0[1] * (s1[1] - s2[1]) + d1[1] * (s2[1] - s0[1]) + d2[1] * (s0[1] - s1[1])) / denom;
+    const m21 = (d0[0] * (s2[0] - s1[0]) + d1[0] * (s0[0] - s2[0]) + d2[0] * (s1[0] - s0[0])) / denom;
+    const m22 = (d0[1] * (s2[0] - s1[0]) + d1[1] * (s0[0] - s2[0]) + d2[1] * (s1[0] - s0[0])) / denom;
+    const dx = (d0[0] * (s1[0] * s2[1] - s2[0] * s1[1]) + d1[0] * (s2[0] * s0[1] - s0[0] * s2[1]) + d2[0] * (s0[0] * s1[1] - s1[0] * s0[1])) / denom;
+    const dy = (d0[1] * (s1[0] * s2[1] - s2[0] * s1[1]) + d1[1] * (s2[0] * s0[1] - s0[0] * s2[1]) + d2[1] * (s0[0] * s1[1] - s1[0] * s0[1])) / denom;
+    compositeCtx.transform(m11, m12, m21, m22, dx, dy);
+    compositeCtx.drawImage(img, 0, 0);
+    compositeCtx.restore();
+  }
+
+  function drawImageQuad(img, quad, w, h) {
+    if (!img) return;
+    const dst = quad.map(([x, y]) => [x * w, y * h]);
+    const steps = 10;
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const bilerp = (u, v) => {
+      const top = [dst[0][0] + (dst[1][0] - dst[0][0]) * u, dst[0][1] + (dst[1][1] - dst[0][1]) * u];
+      const bot = [dst[3][0] + (dst[2][0] - dst[3][0]) * u, dst[3][1] + (dst[2][1] - dst[3][1]) * u];
+      return [top[0] + (bot[0] - top[0]) * v, top[1] + (bot[1] - top[1]) * v];
+    };
+    for (let y = 0; y < steps; y++) {
+      for (let x = 0; x < steps; x++) {
+        const u0 = x / steps;
+        const v0 = y / steps;
+        const u1 = (x + 1) / steps;
+        const v1 = (y + 1) / steps;
+        const s00 = [u0 * iw, v0 * ih];
+        const s10 = [u1 * iw, v0 * ih];
+        const s01 = [u0 * iw, v1 * ih];
+        const s11 = [u1 * iw, v1 * ih];
+        drawTriangle(img, s00, s10, s01, bilerp(u0, v0), bilerp(u1, v0), bilerp(u0, v1));
+        drawTriangle(img, s10, s11, s01, bilerp(u1, v0), bilerp(u1, v1), bilerp(u0, v1));
+      }
+    }
+  }
+
+  function merchFile(item) {
+    return "../" + item.image;
+  }
+
+  function drawLitGarment(img, dw, dh, forward) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(dw));
+    canvas.height = Math.max(1, Math.round(dh));
+    const ctx = canvas.getContext("2d");
+    ctx.filter = forward
+      ? "brightness(0.52) saturate(0.74) contrast(1.05) sepia(0.16) blur(0.25px)"
+      : "brightness(0.48) saturate(0.72) contrast(1.06) sepia(0.18) blur(0.3px)";
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.filter = "none";
+    ctx.globalCompositeOperation = "source-atop";
+    const light = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    light.addColorStop(0, "rgba(18, 12, 8, 0.28)");
+    light.addColorStop(0.45, "rgba(42, 28, 16, 0.08)");
+    light.addColorStop(1, "rgba(78, 52, 28, 0.16)");
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+
+  function rackOverlay(item) {
+    return "assets/cinematic/rack/" + formatKey + "/" + item.id + ".png";
+  }
+
+  function cacheQuad(img, quad, w, h) {
+    if (!img || !quad) return null;
+    const canvas = document.createElement("canvas");
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.round(w * dpr));
+    canvas.height = Math.max(1, Math.round(h * dpr));
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawImageQuadOn(ctx, img, quad, w, h);
+    return canvas;
+  }
+
+  function drawImageQuadOn(ctx, img, quad, w, h) {
+    const dst = quad.map(([x, y]) => [x * w, y * h]);
+    const steps = 8;
+    const iw = img.naturalWidth || img.width;
+    const ih = img.naturalHeight || img.height;
+    const bilerp = (u, v) => {
+      const top = [dst[0][0] + (dst[1][0] - dst[0][0]) * u, dst[0][1] + (dst[1][1] - dst[0][1]) * u];
+      const bot = [dst[3][0] + (dst[2][0] - dst[3][0]) * u, dst[3][1] + (dst[2][1] - dst[3][1]) * u];
+      return [top[0] + (bot[0] - top[0]) * v, top[1] + (bot[1] - top[1]) * v];
+    };
+    const tri = (s0, s1, s2, d0, d1, d2) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(d0[0], d0[1]);
+      ctx.lineTo(d1[0], d1[1]);
+      ctx.lineTo(d2[0], d2[1]);
+      ctx.closePath();
+      ctx.clip();
+      const denom = s0[0] * (s1[1] - s2[1]) + s1[0] * (s2[1] - s0[1]) + s2[0] * (s0[1] - s1[1]);
+      if (Math.abs(denom) < 1e-6) {
+        ctx.restore();
+        return;
+      }
+      const m11 = (d0[0] * (s1[1] - s2[1]) + d1[0] * (s2[1] - s0[1]) + d2[0] * (s0[1] - s1[1])) / denom;
+      const m12 = (d0[1] * (s1[1] - s2[1]) + d1[1] * (s2[1] - s0[1]) + d2[1] * (s0[1] - s1[1])) / denom;
+      const m21 = (d0[0] * (s2[0] - s1[0]) + d1[0] * (s0[0] - s2[0]) + d2[0] * (s1[0] - s0[0])) / denom;
+      const m22 = (d0[1] * (s2[0] - s1[0]) + d1[1] * (s0[0] - s2[0]) + d2[1] * (s1[0] - s0[0])) / denom;
+      const dx = (d0[0] * (s1[0] * s2[1] - s2[0] * s1[1]) + d1[0] * (s2[0] * s0[1] - s0[0] * s2[1]) + d2[0] * (s0[0] * s1[1] - s1[0] * s0[1])) / denom;
+      const dy = (d0[1] * (s1[0] * s2[1] - s2[0] * s1[1]) + d1[1] * (s2[0] * s0[1] - s0[0] * s2[1]) + d2[1] * (s0[0] * s1[1] - s1[0] * s0[1])) / denom;
+      ctx.transform(m11, m12, m21, m22, dx, dy);
+      ctx.drawImage(img, 0, 0);
+      ctx.restore();
+    };
+    for (let y = 0; y < steps; y++) {
+      for (let x = 0; x < steps; x++) {
+        const u0 = x / steps;
+        const v0 = y / steps;
+        const u1 = (x + 1) / steps;
+        const v1 = (y + 1) / steps;
+        tri([u0 * iw, v0 * ih], [u1 * iw, v0 * ih], [u0 * iw, v1 * ih], bilerp(u0, v0), bilerp(u1, v0), bilerp(u0, v1));
+        tri([u1 * iw, v0 * ih], [u1 * iw, v1 * ih], [u0 * iw, v1 * ih], bilerp(u1, v0), bilerp(u1, v1), bilerp(u0, v1));
+      }
+    }
+  }
+
+  function renderComposite() {
+    if (scene !== "boutique" && scene !== "records") return;
+    const { w, h } = sizeComposite();
+    compositeCtx.clearRect(0, 0, w, h);
+
+    if (scene === "boutique") {
+      const rack = rackSpec(manifest.interiors.boutique);
+      const isFree = (g) => (held && held.g === g) || g.el.classList.contains("is-forward") || !g.seated;
+      garments.forEach((g) => {
+        if (!isFree(g) && g.overlay) compositeCtx.drawImage(g.overlay, 0, 0, w, h);
+      });
+      garments.forEach((g) => {
+        if (!isFree(g)) return;
+        if (g.slot && rack.cloth) {
+          compositeCtx.save();
+          polyPath(rack.cloth, w, h);
+          compositeCtx.clip();
+          const gx = (g.slot.x0 - 0.006) * w;
+          const gy = (g.slot.y0 - 0.01) * h;
+          const gw = (g.slot.x1 - g.slot.x0 + 0.012) * w;
+          const gh = (g.slot.y1 - g.slot.y0 + 0.03) * h;
+          const gap = compositeCtx.createLinearGradient(gx, gy, gx + gw, gy);
+          gap.addColorStop(0, "rgba(8, 6, 5, 0.55)");
+          gap.addColorStop(0.5, "rgba(6, 4, 3, 0.92)");
+          gap.addColorStop(1, "rgba(8, 6, 5, 0.55)");
+          compositeCtx.fillStyle = gap;
+          compositeCtx.fillRect(gx, gy, gw, gh);
+          compositeCtx.restore();
+        }
+        const img = g.image;
+        if (!img) return;
+        const forward = g.el.classList.contains("is-forward");
+        const lift = Math.max(0, g.y - g.homeY) + Math.abs(g.x - g.homeX) * 0.18;
+        const dw = forward
+          ? Math.min(w * (isMobile() ? 0.48 : 0.19), 240)
+          : Math.min(w * (isMobile() ? 0.34 : 0.145), 186) * Math.min(1.28, 1.04 + lift / 640);
+        const dh = dw * ((img.naturalHeight || img.height) / Math.max(1, img.naturalWidth || img.width));
+        const dx = g.x + g.drawW / 2 - dw / 2;
+        const dy = g.y;
+        const cx = dx + dw / 2;
+        compositeCtx.save();
+        compositeCtx.translate(cx, dy);
+        compositeCtx.rotate((g.rot || 0) * Math.PI / 180);
+        compositeCtx.strokeStyle = "rgba(92, 74, 48, 0.7)";
+        compositeCtx.lineWidth = 1.4;
+        compositeCtx.beginPath();
+        compositeCtx.arc(0, -dw * 0.06, dw * 0.05, Math.PI * 0.15, Math.PI * 1.18);
+        compositeCtx.stroke();
+        compositeCtx.strokeStyle = "rgba(62, 42, 24, 0.9)";
+        compositeCtx.lineWidth = 3.2;
+        compositeCtx.beginPath();
+        compositeCtx.moveTo(0, 0);
+        compositeCtx.quadraticCurveTo(-dw * 0.2, dw * 0.05, -dw * 0.4, dw * 0.14);
+        compositeCtx.moveTo(0, 0);
+        compositeCtx.quadraticCurveTo(dw * 0.2, dw * 0.05, dw * 0.4, dw * 0.14);
+        compositeCtx.stroke();
+        compositeCtx.restore();
+        compositeCtx.save();
+        compositeCtx.shadowColor = "rgba(0,0,0,0.72)";
+        compositeCtx.shadowBlur = 22;
+        compositeCtx.shadowOffsetY = 16;
+        compositeCtx.translate(cx, dy);
+        compositeCtx.rotate((g.rot || 0) * Math.PI / 180);
+        compositeCtx.drawImage(drawLitGarment(img, dw, dh, forward), -dw / 2, dw * 0.1, dw, dh);
+        compositeCtx.restore();
+      });
+      drawPlateClip(rack.hangers, w, h);
+    }
+
+    if (scene === "records") {
+      const interior = manifest.interiors.records;
+      sleeves.forEach((s) => {
+        if (!s.image) return;
+        const free = (held && held.s === s) || inspectAlbum === s || !s.seated;
+        if (!free) {
+          if (!s.cache || s.cacheW !== w || s.cacheH !== h) {
+            s.cache = cacheQuad(s.image, s.quad, w, h);
+            s.cacheW = w;
+            s.cacheH = h;
+          }
+          if (s.cache) {
+            compositeCtx.save();
+            compositeCtx.filter = "brightness(0.36) saturate(0.70) sepia(0.18)";
+            compositeCtx.drawImage(s.cache, 0, 0, w, h);
+            compositeCtx.restore();
+          }
+        } else {
+          compositeCtx.save();
+          compositeCtx.beginPath();
+          s.quad.forEach((p, i) => {
+            const x = p[0] * w;
+            const y = p[1] * h;
+            if (i === 0) compositeCtx.moveTo(x, y);
+            else compositeCtx.lineTo(x, y);
+          });
+          compositeCtx.closePath();
+          compositeCtx.fillStyle = "rgba(10, 7, 5, 0.9)";
+          compositeCtx.fill();
+          compositeCtx.restore();
+        }
+      });
+      const lip = interior.crateLip && (interior.crateLip[formatKey] || interior.crateLip.desktop);
+      if (lip && !inspectAlbum) drawPlateClip(lip, w, h);
+      sleeves.forEach((s) => {
+        if (!s.image) return;
+        const free = (held && held.s === s) || inspectAlbum === s || !s.seated;
+        if (!free) return;
+        const inspecting = inspectAlbum === s;
+        const pullT = Math.min(1, (s.pulled || 0) / 160);
+        const tilt = inspecting ? 0.02 : 0.045 + pullT * 0.03;
+        compositeCtx.save();
+        compositeCtx.filter = inspecting
+          ? "brightness(0.44) saturate(0.74) contrast(1.04) sepia(0.18)"
+          : "brightness(0.34) saturate(0.70) contrast(1.05) sepia(0.2)";
+        compositeCtx.shadowColor = "rgba(0,0,0,0.72)";
+        compositeCtx.shadowBlur = inspecting ? 22 : 16;
+        compositeCtx.shadowOffsetY = inspecting ? 14 : 10;
+        const quad = [
+          [(s.x + s.sw * tilt) / w, s.y / h],
+          [(s.x + s.sw) / w, (s.y + s.sh * 0.03) / h],
+          [(s.x + s.sw * (1 - tilt * 0.7)) / w, (s.y + s.sh) / h],
+          [s.x / w, (s.y + s.sh * 0.97) / h]
+        ];
+        drawImageQuad(s.image, quad, w, h);
+        compositeCtx.restore();
+      });
+    }
+  }
+
+  function enterStreet(fromSettle) {
     setScene("street");
     hideOverlays();
     showTitles("", "");
     clearLayer();
-    look.tx = look.ty = look.x = look.y = 0;
     const street = manifest.street;
     const wide = isMobile() && street.wideOnMobile;
-    stage.classList.toggle("is-wide", wide);
-    if (wide) stage.style.setProperty("--plate-w", "178vh");
-    showPlate(street.plate, street.loop);
+    const dir = sceneDir(wide);
+    fitPicture(wide ? 16 / 9 : (isMobile() ? 9 / 16 : 16 / 9), wide);
+    look.tx = look.ty = look.x = look.y = 0;
     if (wide) {
-      look.tx = look.x = -Math.max(0, (picture.offsetWidth - stage.clientWidth) / 2);
+      const crop = street.mobileCrop;
+      look.tx = look.x = -(((crop.x + crop.w / 2) - 0.5) * picture.offsetWidth);
+      clampLook();
+      look.x = look.tx;
     }
-    const doors = doorwayMap();
+    showPlate(street.plate, street.loop, dir);
+    const doors = street.doorways;
     Object.keys(doors).forEach((id) => {
       const d = doors[id];
       const btn = document.createElement("button");
@@ -203,10 +611,11 @@
       btn.style.height = d.h * 100 + "%";
       layer.appendChild(btn);
     });
-    const next = manifest.transitions.boutique;
-    preload(asset(next.clip));
+    preload(asset(manifest.transitions.boutique.clip));
     preload(asset(manifest.transitions.records.clip));
     preload(asset(manifest.transitions.club.clip));
+    setAmbience("street");
+    if (fromSettle) stage.classList.add("is-settled");
   }
 
   function walkInto(place) {
@@ -215,11 +624,13 @@
     clearLayer();
     hideOverlays();
     showTitles("", "");
-    stage.classList.remove("is-wide");
+    fitPicture(isMobile() ? 9 / 16 : 16 / 9, false);
+    look.tx = look.ty = look.x = look.y = 0;
     const tr = manifest.transitions[place];
     const interior = manifest.interiors[place];
-    preload(asset(interior.loop));
-    playShot(tr.clip, tr.poster, () => enterInterior(place));
+    const wide = isMobile() && interior.wideOnMobile;
+    preload(asset(interior.loop, sceneDir(wide)));
+    playShot(tr.clip, tr.poster, formatDir, () => enterInterior(place));
   }
 
   function enterInterior(place) {
@@ -229,142 +640,193 @@
     look.tx = look.ty = look.x = look.y = 0;
     const interior = manifest.interiors[place];
     const wide = isMobile() && interior.wideOnMobile;
-    stage.classList.toggle("is-wide", !!wide);
-    if (wide) stage.style.setProperty("--plate-w", "178vh");
-    showPlate(interior.plate, interior.loop);
+    const dir = sceneDir(wide);
+    fitPicture(wide ? 16 / 9 : (isMobile() ? 9 / 16 : 16 / 9), wide);
     if (wide) {
-      look.tx = look.x = -Math.max(0, (picture.offsetWidth - stage.clientWidth) / 2);
+      look.tx = look.x = -((0.503 - 0.5) * picture.offsetWidth);
+      clampLook();
+      look.x = look.tx;
     }
+    showPlate(interior.plate, interior.loop, dir);
     if (place === "boutique") {
       setScene("boutique");
-      buildRack(interior);
+      buildRack(interior, dir);
+      setAmbience("room");
     } else if (place === "records") {
       setScene("records");
-      buildCrate(interior);
+      buildCrate(interior, dir);
+      setAmbience("room");
     } else {
       setScene("club");
       buildClub(interior);
+      setAmbience("club");
     }
   }
 
-  function knockOutBackdrop(img) {
-    if (img.dataset.cut === "1") return;
-    const canvas = document.createElement("canvas");
-    const w = img.naturalWidth;
-    const h = img.naturalHeight;
-    if (!w || !h) return;
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0);
-    const image = ctx.getImageData(0, 0, w, h);
-    const px = image.data;
-    const seen = new Uint8Array(w * h);
-    const stack = [];
-    const isBackdrop = (idx) => {
-      const r = px[idx], g = px[idx + 1], b = px[idx + 2], a = px[idx + 3];
-      if (a < 12) return true;
-      const max = Math.max(r, g, b);
-      const min = Math.min(r, g, b);
-      return (r > 228 && g > 228 && b > 228) || (max < 26 && max - min < 16);
-    };
-    const push = (x, y) => {
-      if (x < 0 || y < 0 || x >= w || y >= h) return;
-      const p = y * w + x;
-      if (seen[p]) return;
-      seen[p] = 1;
-      if (isBackdrop(p * 4)) stack.push(p);
-    };
-    for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
-    for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
-    while (stack.length) {
-      const p = stack.pop();
-      px[p * 4 + 3] = 0;
-      const x = p % w;
-      const y = (p - x) / w;
-      push(x + 1, y); push(x - 1, y); push(x, y + 1); push(x, y - 1);
-    }
-    ctx.putImageData(image, 0, 0);
-    img.dataset.cut = "1";
-    img.src = canvas.toDataURL("image/png");
+  function rackSpec(interior) {
+    const rack = interior.rack || {};
+    return rack[formatKey] || rack.desktop;
   }
 
-  function buildRack(interior) {
-    const rack = (interior.rack && (interior.rack[formatKey] || interior.rack.desktop)) || {
-      x: 0.3, y: 0.22, w: 0.4, h: 0.5
-    };
-    const items = DATA.merch.slice(0, 10);
-    const gw = Math.max(110, Math.min(190, layer.clientWidth * (isMobile() ? 0.28 : 0.12)));
+  function lightGarment(item) {
+    return /champ|pyrex|racing|thank-god|excelsior-t/.test(item.image);
+  }
+
+  function darkGarment(item) {
+    return /carnicero-hoodie\.png|carnicero-tee-black|tilted-pyrex|halloween/.test(item.image);
+  }
+
+  function buildRack(interior, dir) {
+    const rack = rackSpec(interior);
+    compositeEl.hidden = false;
+    loadImage(asset(interior.plate, dir)).then((img) => {
+      plateImage = img;
+    });
+    const slots = rack.slots || [];
+    const items = DATA.merch.filter((item) => item.category !== "Headwear").slice(0, slots.length || 12);
     items.forEach((item, i) => {
       const el = document.createElement("div");
       el.className = "garment";
       el.dataset.index = String(i);
-      const img = document.createElement("img");
-      img.alt = item.title;
-      img.src = "../" + item.image;
-      img.addEventListener("load", () => knockOutBackdrop(img), { once: true });
-      el.appendChild(img);
-      el.style.setProperty("--gw", gw + "px");
+      el.setAttribute("aria-label", item.title);
       layer.appendChild(el);
-      garments.push({
+      const g = {
         el,
         item,
         i,
+        image: null,
+        overlay: null,
+        slot: slots[i] || null,
         x: 0,
         y: 0,
-        vx: 0,
-        vy: 0,
         homeX: 0,
         homeY: 0,
-        rot: 0
+        drawW: 120,
+        drawH: 220,
+        rot: 0,
+        seated: true
+      };
+      loadImage(merchFile(item)).then((loaded) => {
+        g.image = loaded;
+        layoutRack(rackSpec(interior), false);
       });
+      loadImage(rackOverlay(item)).then((loaded) => {
+        g.overlay = loaded;
+      });
+      garments.push(g);
     });
-    layoutRack(rack, gw, true);
+    layoutRack(rack, true);
   }
 
-  function layoutRack(rack, gw, snap) {
-    const left = rack.x * layer.clientWidth;
-    const top = rack.y * layer.clientHeight;
-    const span = rack.w * layer.clientWidth;
+  function layoutRack(rack, snap) {
+    const W = layer.clientWidth;
+    const H = layer.clientHeight;
+    const slots = rack.slots || [];
     garments.forEach((g, i) => {
-      g.homeX = left + (span / Math.max(1, garments.length - 1)) * i - gw / 2;
-      g.homeY = top;
+      const slot = slots[i] || g.slot;
+      g.slot = slot;
+      if (!slot) return;
+      const homeX = slot.x0 * W;
+      const homeY = slot.y0 * H;
+      const gw = (slot.x1 - slot.x0) * W;
+      const gh = (slot.y1 - slot.y0) * H;
+      g.drawW = gw;
+      g.drawH = gh;
+      g.homeX = homeX;
+      g.homeY = homeY;
+      g.el.style.width = gw + "px";
+      g.el.style.height = gh + "px";
+      g.el.style.zIndex = String(10 + i);
+      g.el.style.transform = `translate3d(${g.homeX.toFixed(1)}px, ${g.homeY.toFixed(1)}px, 0)`;
       if (snap) {
         g.x = g.homeX;
         g.y = g.homeY;
+        g.seated = true;
       }
     });
   }
 
-  function buildCrate(interior) {
-    const crate = (interior.crate && (interior.crate[formatKey] || interior.crate.desktop)) || {
-      x: 0.06, y: 0.48, w: 0.7, h: 0.26
-    };
+  function solveHomography(src, dst) {
+    const a = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i];
+      const [u, v] = dst[i];
+      a.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]);
+      a.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]);
+    }
+    for (let col = 0; col < 8; col++) {
+      let pivot = col;
+      for (let row = col + 1; row < 8; row++) {
+        if (Math.abs(a[row][col]) > Math.abs(a[pivot][col])) pivot = row;
+      }
+      const tmp = a[col];
+      a[col] = a[pivot];
+      a[pivot] = tmp;
+      const div = a[col][col] || 1e-8;
+      for (let k = col; k < 9; k++) a[col][k] /= div;
+      for (let row = 0; row < 8; row++) {
+        if (row === col) continue;
+        const f = a[row][col];
+        for (let k = col; k < 9; k++) a[row][k] -= f * a[col][k];
+      }
+    }
+    return [a[0][8], a[1][8], a[2][8], a[3][8], a[4][8], a[5][8], a[6][8], a[7][8], 1];
+  }
+
+  function quadTransform(quad, baseW, baseH) {
+    const dst = quad.map(([x, y]) => [x * layer.clientWidth, y * layer.clientHeight]);
+    const src = [[0, 0], [baseW, 0], [baseW, baseH], [0, baseH]];
+    const h = solveHomography(src, dst);
+    return `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,${h[8]})`;
+  }
+
+  function buildCrate(interior, dir) {
+    compositeEl.hidden = false;
+    loadImage(asset(interior.plate, dir)).then((img) => {
+      plateImage = img;
+    });
+    const slots = (interior.slots && (interior.slots[formatKey] || interior.slots.desktop)) || [];
     const albums = DATA.discography.filter((a) => a.cover.indexOf("assets/albums/") === 0);
-    const sw = Math.max(78, Math.min(128, layer.clientWidth * (isMobile() ? 0.2 : 0.075)));
-    albums.forEach((album, i) => {
+    albums.slice(0, slots.length).forEach((album, i) => {
+      const slot = slots[i];
       const el = document.createElement("div");
       el.className = "sleeve";
       el.dataset.index = String(i);
       el.innerHTML = `<img src="../${album.cover}" alt="${album.title}" />`;
-      el.style.setProperty("--sw", sw + "px");
       layer.appendChild(el);
-      const col = i % 5;
-      const row = Math.floor(i / 5);
-      sleeves.push({
+      const xs = slot.quad.map((p) => p[0]);
+      const ys = slot.quad.map((p) => p[1]);
+      const homeX = Math.min(...xs) * layer.clientWidth;
+      const homeY = Math.min(...ys) * layer.clientHeight;
+      const sw = (Math.max(...xs) - Math.min(...xs)) * layer.clientWidth;
+      const sh = (Math.max(...ys) - Math.min(...ys)) * layer.clientHeight;
+      const sleeve = {
         el,
         album,
         i,
-        x: crate.x * layer.clientWidth + col * (sw * 0.78),
-        y: crate.y * layer.clientHeight + row * 22,
-        homeX: 0,
-        homeY: 0,
-        rot: -12 + (i % 3) * 5,
+        image: null,
+        quad: slot.quad,
+        x: homeX,
+        y: homeY,
+        homeX,
+        homeY,
+        rot: 0,
+        homeRot: 0,
+        yaw: 0,
         pulled: 0,
-        sw
+        sw: Math.max(120, sw),
+        sh: Math.max(120, sh),
+        seated: true
+      };
+      loadImage("../" + album.cover).then((img) => {
+        sleeve.image = img;
       });
-      sleeves[i].homeX = sleeves[i].x;
-      sleeves[i].homeY = sleeves[i].y;
+      sleeves.push(sleeve);
+      el.style.left = homeX + "px";
+      el.style.top = homeY + "px";
+      el.style.width = Math.max(80, sw) + "px";
+      el.style.height = Math.max(80, sh) + "px";
+      el.style.zIndex = String(4 + i);
     });
   }
 
@@ -373,7 +835,7 @@
   }
 
   function buildClub(interior) {
-    const seats = (interior.seats && ((stage.classList.contains("is-wide") ? interior.seats.desktop : interior.seats[formatKey]) || interior.seats.desktop)) || {};
+    const seats = interior.seats || {};
     clubPeople().forEach((person) => {
       const seat = seats[person.id];
       if (!seat) return;
@@ -383,7 +845,8 @@
       btn.dataset.person = person.id;
       btn.style.left = seat.x * 100 + "%";
       btn.style.top = seat.y * 100 + "%";
-      btn.innerHTML = `<span class="seat-glow"></span><span class="seat-name">${person.name}</span>`;
+      btn.style.width = seat.w * 100 + "%";
+      btn.style.height = seat.h * 100 + "%";
       btn.setAttribute("aria-label", person.name);
       layer.appendChild(btn);
     });
@@ -414,13 +877,12 @@
     layer.querySelectorAll(".seat").forEach((el) => {
       el.classList.toggle("is-active", el.dataset.person === person.id);
     });
-    if (stage.classList.contains("is-wide")) {
-      const seat = layer.querySelector(`[data-person="${person.id}"]`);
-      if (seat) {
-        const seatX = parseFloat(seat.style.left) / 100 * picture.offsetWidth;
-        look.tx = -(seatX - stage.clientWidth / 2);
-        clampLook();
-      }
+    const seat = manifest.interiors.club.seats[person.id];
+    if (seat) {
+      look.tx = -((seat.head[0] - 0.5) * picture.offsetWidth);
+      look.ty = -((seat.head[1] - 0.46) * picture.offsetHeight);
+      clampLook();
+      stage.style.setProperty("--look-z", "1.06");
     }
   }
 
@@ -428,12 +890,12 @@
     presenceEl.hidden = true;
     inspectEl.hidden = false;
     const item = g.item;
+    g.seated = false;
+    g.el.classList.add("is-forward");
+    hangersEl.style.zIndex = "3";
     inspectEl.innerHTML = `
-      <div class="inspect-art"><img src="../${item.image}" alt="${item.title}" /></div>
-      <p class="meta">${item.collection}</p>
       <h2>${item.title}</h2>
-      <p>$${item.price.toFixed(2)}${item.inStock ? "" : " · Vault"}</p>
-      <a href="${item.shopifyUrl}" target="_blank" rel="noopener">Official listing</a>
+      <a href="${item.shopifyUrl}" target="_blank" rel="noopener">Shop</a>
     `;
   }
 
@@ -441,46 +903,43 @@
     presenceEl.hidden = true;
     inspectEl.hidden = false;
     inspectAlbum = sleeve;
-    recordTurn = 0;
+    recordTurn = sleeve.rot;
+    sleeve.el.classList.add("is-pulled");
+    sleeve.el.style.zIndex = "20";
     const album = sleeve.album;
-    sleeve.el.style.setProperty("--sw", Math.min(280, stage.clientWidth * 0.42) + "px");
-    sleeve.x = stage.clientWidth * 0.5 - Math.min(140, stage.clientWidth * 0.21);
-    sleeve.y = stage.clientHeight * 0.22;
     inspectEl.innerHTML = `
-      <div class="record-spin" id="record-spin" hidden></div>
-      <p class="meta">${album.year} · ${album.label}</p>
       <h2>${album.title}</h2>
-      <p>${album.subtitle}</p>
       <a href="${album.spotifyUrl}" target="_blank" rel="noopener">Spotify</a>
     `;
   }
 
   function playOpening() {
     setScene("opening");
-    stage.classList.remove("is-wide");
+    fitPicture(isMobile() ? 9 / 16 : 16 / 9, false);
     openingIndex = 0;
     const shots = manifest.opening;
     if (shots[1]) preload(asset(shots[1].clip));
+    preload(asset(manifest.street.loop, isMobile() ? wideDir : formatDir));
 
     const run = () => {
       if (scene !== "opening") return;
       if (openingIndex >= shots.length) {
-        enterStreet();
+        enterStreet(true);
         return;
       }
       const shot = shots[openingIndex];
       showTitles(shot.line, shot.title);
       if (shots[openingIndex + 1]) preload(asset(shots[openingIndex + 1].clip));
-      playShot(shot.clip, shot.poster, () => {
+      playShot(shot.clip, shot.poster, formatDir, () => {
         openingIndex += 1;
         run();
       });
     };
 
     if (reducedMotion) {
-      showPlate(manifest.street.plate, null);
+      showPlate(manifest.street.plate, null, isMobile() ? wideDir : formatDir);
       showTitles("East Side Buffalo", "Montana Ave");
-      window.setTimeout(() => enterStreet(), 900);
+      window.setTimeout(() => enterStreet(false), 900);
       return;
     }
     run();
@@ -489,7 +948,14 @@
   function skipOpening() {
     if (scene !== "opening") return;
     shotEl.pause();
-    enterStreet();
+    if (shotEl.videoWidth) holdFrame(shotEl);
+    shotEl.classList.remove("is-on");
+    enterStreet(false);
+  }
+
+  function layerPoint(e) {
+    const r = layer.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
   function nearestDoor(clientX) {
@@ -509,6 +975,8 @@
   }
 
   function onPointerDown(e) {
+    unlockAudio();
+    if (e.target.closest("a, .quiet-mark, .quiet-panel, .presence, .inspect")) return;
     if (scene === "opening") {
       skipOpening();
       return;
@@ -534,13 +1002,32 @@
 
     if (garmentEl && scene === "boutique") {
       const g = garments[Number(garmentEl.dataset.index)];
-      held = { type: "garment", g, ox: e.clientX - g.x, oy: e.clientY - g.y };
+      const p = layerPoint(e);
+      garments.forEach((other) => other.el.classList.remove("is-forward"));
+      const box = garmentEl.getBoundingClientRect();
+      const layerBox = layer.getBoundingClientRect();
+      g.seated = false;
+      g.x = box.left - layerBox.left;
+      g.y = box.top - layerBox.top;
+      held = { type: "garment", g, ox: p.x - g.x, oy: p.y - g.y };
       g.el.classList.add("is-held");
+      g.el.style.zIndex = "30";
+      hangersEl.style.zIndex = "3";
       drag.kind = "garment";
     } else if (sleeveEl && scene === "records") {
       const s = sleeves[Number(sleeveEl.dataset.index)];
-      held = { type: "sleeve", s, ox: e.clientX - s.x, oy: e.clientY - s.y };
+      const p = layerPoint(e);
+      const box = sleeveEl.getBoundingClientRect();
+      const layerBox = layer.getBoundingClientRect();
+      s.seated = false;
+      s.x = box.left - layerBox.left;
+      s.y = box.top - layerBox.top;
+      s.sw = Math.max(110, box.width);
+      s.sh = Math.max(110, box.height);
+      held = { type: "sleeve", s, ox: p.x - s.x, oy: p.y - s.y };
       s.el.classList.add("is-held");
+      s.el.style.zIndex = "30";
+      foreEl.style.zIndex = "3";
       drag.kind = "sleeve";
     } else if (seatEl && scene === "club") {
       drag.kind = "seat";
@@ -548,7 +1035,7 @@
     } else if (doorEl && scene === "street") {
       drag.kind = "door";
       drag.door = doorEl.dataset.door;
-    } else if (inspectAlbum && (e.target.closest("#record-spin") || e.target.closest(".sleeve"))) {
+    } else if (inspectAlbum && e.target.closest(".sleeve")) {
       drag.kind = "turn";
       held = { type: "sleeve", s: inspectAlbum };
     }
@@ -561,15 +1048,7 @@
     if (scene === "club") {
       layer.querySelectorAll(".seat").forEach((el) => {
         const r = el.getBoundingClientRect();
-        const dx = e.clientX - (r.left + r.width / 2);
-        const dy = e.clientY - (r.top + r.height / 2);
-        el.classList.toggle("is-near", Math.hypot(dx, dy) < 120);
-      });
-    }
-    if (scene === "street") {
-      layer.querySelectorAll(".doorway").forEach((el) => {
-        const r = el.getBoundingClientRect();
-        const near = e.clientX >= r.left - 20 && e.clientX <= r.right + 20 && e.clientY >= r.top - 20 && e.clientY <= r.bottom + 20;
+        const near = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
         el.classList.toggle("is-near", near);
       });
     }
@@ -583,25 +1062,28 @@
 
     if (drag.kind === "garment" && held && held.type === "garment") {
       const g = held.g;
-      g.x = e.clientX - held.ox;
-      g.y = e.clientY - held.oy;
+      const p = layerPoint(e);
+      g.x = p.x - held.ox;
+      g.y = p.y - held.oy;
       g.vx = dx;
       g.vy = dy;
-      g.rot = Math.max(-12, Math.min(12, dx * 0.35));
+      g.rot = Math.max(-10, Math.min(10, dx * 0.28));
       return;
     }
 
     if (drag.kind === "sleeve" && held && held.type === "sleeve") {
       const s = held.s;
-      s.x = e.clientX - held.ox;
-      s.y = e.clientY - held.oy;
+      const p = layerPoint(e);
+      s.seated = false;
+      s.x = p.x - held.ox;
+      s.y = p.y - held.oy;
       s.pulled = Math.max(0, s.homeY - s.y);
-      s.rot = (e.clientX - drag.x) * 0.25;
+      s.rot = (e.clientX - drag.x) * 0.08;
       return;
     }
 
     if (drag.kind === "turn" && inspectAlbum) {
-      recordTurn += dx * 0.6;
+      recordTurn += dx * 0.45;
       inspectAlbum.rot = recordTurn;
       return;
     }
@@ -623,34 +1105,36 @@
       const g = held.g;
       g.el.classList.remove("is-held");
       const pulled = g.y - g.homeY;
-      if (pulled > 56 || !drag.moved) {
-        inspectGarment(g);
+      if (pulled > 48 || !drag.moved) inspectGarment(g);
+      else {
+        hideOverlays();
+        g.seated = true;
+        hangersEl.style.zIndex = "5";
       }
       g.rot = 0;
       held = null;
     } else if (drag.kind === "sleeve" && held && held.type === "sleeve") {
       const s = held.s;
       s.el.classList.remove("is-held");
-      if (s.pulled > 64 || !drag.moved) {
-        inspectRecord(s);
-      } else {
+      if (s.pulled > 56 || !drag.moved) inspectRecord(s);
+      else {
         s.x = s.homeX;
         s.y = s.homeY;
-        s.rot = -10 + (s.i % 3) * 4;
+        s.rot = s.homeRot;
+        s.seated = true;
+        s.el.style.zIndex = String(4 + s.i);
+        foreEl.style.zIndex = "5";
       }
       held = null;
     } else if (drag.kind === "seat" && !drag.moved) {
       openPresence(personById(drag.person));
     } else if (scene === "street") {
       const door = drag.door ? layer.querySelector(`[data-door="${drag.door}"]`) : nearestDoor(e.clientX);
-      const towardDoor = totalY < -48 || (drag.kind === "door" && Math.hypot(totalX, totalY) > 36);
-      if (door && towardDoor) {
-        walkInto(door.dataset.door);
-      } else if (door && drag.kind === "door" && !drag.moved) {
-        walkInto(door.dataset.door);
-      }
-    } else if ((scene === "boutique" || scene === "records" || scene === "club") && totalY > 90 && Math.abs(totalX) < 80) {
-      enterStreet();
+      const towardDoor = totalY < -48 && Math.abs(totalY) > Math.abs(totalX);
+      if (door && towardDoor) walkInto(door.dataset.door);
+      else if (door && drag.kind === "door" && !drag.moved) walkInto(door.dataset.door);
+    } else if ((scene === "boutique" || scene === "records" || scene === "club") && totalY > 100 && Math.abs(totalX) < 90) {
+      enterStreet(false);
     } else if (scene === "club" && drag.kind === "look") {
       const near = [...layer.querySelectorAll(".seat.is-near")][0];
       if (near && Math.hypot(totalX, totalY) < 10) openPresence(personById(near.dataset.person));
@@ -663,71 +1147,99 @@
     applyLook();
 
     if (scene === "boutique") {
+      const rack = rackSpec(manifest.interiors.boutique);
       garments.forEach((g) => {
-        if (!(held && held.g === g)) {
-          g.vx += (g.homeX - g.x) * 0.08;
-          g.vy += (g.homeY - g.y) * 0.08;
-          g.vx *= 0.78;
-          g.vy *= 0.78;
-          g.x += g.vx;
-          g.y += g.vy;
-          g.rot *= 0.86;
+        if (g.el.classList.contains("is-forward")) {
+          const tx = layer.clientWidth * (isMobile() ? 0.5 : 0.40) - g.drawW / 2;
+          const ty = layer.clientHeight * (isMobile() ? 0.18 : 0.20);
+          g.x += (tx - g.x) * 0.14;
+          g.y += (ty - g.y) * 0.14;
+        } else if (!(held && held.g === g)) {
+          g.x += (g.homeX - g.x) * 0.16;
+          g.y += (g.homeY - g.y) * 0.16;
+          if (Math.hypot(g.homeX - g.x, g.homeY - g.y) < 2) g.seated = true;
         }
-        g.el.style.setProperty("--gx", g.x.toFixed(1) + "px");
-        g.el.style.setProperty("--gy", g.y.toFixed(1) + "px");
-        g.el.style.setProperty("--gr", g.rot.toFixed(2) + "deg");
+        const free = (held && held.g === g) || g.el.classList.contains("is-forward") || !g.seated;
+        const hw = free ? g.drawW : g.drawW;
+        g.el.style.width = hw + "px";
+        g.el.style.height = g.drawH + "px";
+        g.el.style.transform = `translate3d(${(free ? g.x : g.homeX).toFixed(1)}px, ${(free ? g.y : g.homeY).toFixed(1)}px, 0)`;
       });
+      if (rack && garments.length && garments[0].slot) {
+        const expectY = garments[0].slot.y0 * layer.clientHeight;
+        if (Math.abs(garments[0].homeY - expectY) > 4) layoutRack(rack, false);
+      }
+      renderComposite();
     }
 
     if (scene === "records") {
       sleeves.forEach((s) => {
-        if (!(held && held.s === s) && inspectAlbum !== s) {
+        if (inspectAlbum === s) {
+          const targetW = Math.min(layer.clientWidth * 0.34, 320);
+          s.sw += (targetW - s.sw) * 0.12;
+          s.sh = s.sw;
+          const tx = layer.clientWidth * 0.5 - s.sw / 2;
+          const ty = layer.clientHeight * 0.14;
+          s.x += (tx - s.x) * 0.12;
+          s.y += (ty - s.y) * 0.12;
+        } else if (!(held && held.s === s)) {
           s.x += (s.homeX - s.x) * 0.16;
           s.y += (s.homeY - s.y) * 0.16;
-          s.el.style.setProperty("--sw", s.sw + "px");
+          if (Math.hypot(s.homeX - s.x, s.homeY - s.y) < 2) s.seated = true;
         }
-        s.el.style.setProperty("--sx", s.x.toFixed(1) + "px");
-        s.el.style.setProperty("--sy", s.y.toFixed(1) + "px");
-        s.el.style.setProperty("--sr", s.rot.toFixed(2) + "deg");
+        const free = (held && held.s === s) || inspectAlbum === s || !s.seated;
+        if (free) {
+          s.el.style.left = s.x + "px";
+          s.el.style.top = s.y + "px";
+          s.el.style.width = s.sw + "px";
+          s.el.style.height = s.sh + "px";
+        }
       });
+      renderComposite();
     }
 
-    raf = requestAnimationFrame(tick);
+    requestAnimationFrame(tick);
   }
 
-  function startSnow() {
-    if (!snowCanvas || reducedMotion) return;
-    const ctx = snowCanvas.getContext("2d");
-    let w = (snowCanvas.width = window.innerWidth);
-    let h = (snowCanvas.height = window.innerHeight);
-    const flakes = Array.from({ length: 70 }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      r: Math.random() * 1.5 + 0.4,
-      vy: Math.random() * 0.7 + 0.25,
-      vx: Math.random() * 0.3 - 0.1,
-      a: Math.random() * 0.4 + 0.12
-    }));
-    window.addEventListener("resize", () => {
-      w = snowCanvas.width = window.innerWidth;
-      h = snowCanvas.height = window.innerHeight;
-    });
-    const draw = () => {
-      ctx.clearRect(0, 0, w, h);
-      if (scene === "street" || scene === "opening" || scene === "transition") {
-        flakes.forEach((f) => {
-          f.x += f.vx;
-          f.y += f.vy;
-          if (f.y > h) { f.y = -3; f.x = Math.random() * w; }
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(243,236,225," + f.a + ")";
-          ctx.fill();
-        });
+  function unlockAudio() {
+    if (reducedMotion) return;
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audioCtx = new Ctx();
+      const buffer = audioCtx.createBuffer(1, audioCtx.sampleRate * 2, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < data.length; i++) {
+        const white = Math.random() * 2 - 1;
+        last = (last + 0.02 * white) / 1.02;
+        data[i] = last * 3.2;
       }
-      requestAnimationFrame(draw);
-    };
-    draw();
+      const src = audioCtx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 680;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.0001;
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      src.start();
+      ambience = { filter, gain };
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function setAmbience(kind) {
+    if (!ambience || !audioCtx) return;
+    const now = audioCtx.currentTime;
+    const level = kind === "street" ? 0.045 : kind === "club" ? 0.018 : 0.022;
+    const cutoff = kind === "street" ? 900 : 420;
+    ambience.gain.gain.cancelScheduledValues(now);
+    ambience.gain.gain.linearRampToValueAtTime(level, now + 0.8);
+    ambience.filter.frequency.setTargetAtTime(cutoff, now, 0.4);
   }
 
   quietMark.addEventListener("click", (e) => {
@@ -745,7 +1257,7 @@
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (scene === "opening") skipOpening();
-      else if (scene === "boutique" || scene === "records" || scene === "club") enterStreet();
+      else if (scene === "boutique" || scene === "records" || scene === "club") enterStreet(false);
       hideOverlays();
     }
   });
@@ -753,6 +1265,9 @@
   window.addEventListener("resize", () => {
     formatKey = isMobile() ? "mobile" : "desktop";
     formatDir = manifest ? manifest.formats[formatKey].dir : formatDir;
+    if (scene === "street") enterStreet(false);
+    else if (scene === "boutique" || scene === "records" || scene === "club") enterInterior(scene === "club" ? "club" : scene);
+    else fitPicture(isMobile() ? 9 / 16 : 16 / 9, false);
   });
 
   async function boot() {
@@ -760,7 +1275,6 @@
     const res = await fetch("assets/cinematic/manifest.json");
     manifest = await res.json();
     formatDir = manifest.formats[formatKey].dir;
-    startSnow();
     tick();
     playOpening();
   }

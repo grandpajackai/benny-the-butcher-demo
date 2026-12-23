@@ -1,0 +1,490 @@
+{
+  "coordinate_system": "Normalized 0-1. Boxes are [x0, y0, x1, y1]; points are [x, y]. Origin top-left.",
+  "desktop": {
+    "street-playable.jpg": {
+      "source": "stills/plate-street-standing.jpg",
+      "size": [
+        1280,
+        720
+      ],
+      "doorways": {
+        "boutique": {
+          "position": "left",
+          "door": [
+            0.222,
+            0.392,
+            0.252,
+            0.568
+          ],
+          "lit_window_clothes": [
+            0.266,
+            0.352,
+            0.357,
+            0.523
+          ],
+          "storefront_hit_area": [
+            0.218,
+            0.345,
+            0.36,
+            0.57
+          ],
+          "enters_clip": "transition-boutique"
+        },
+        "record_store": {
+          "position": "center",
+          "door": [
+            0.553,
+            0.404,
+            0.6,
+            0.568
+          ],
+          "lit_window_records": [
+            0.456,
+            0.366,
+            0.546,
+            0.518
+          ],
+          "storefront_hit_area": [
+            0.452,
+            0.36,
+            0.604,
+            0.57
+          ],
+          "enters_clip": "transition-records"
+        },
+        "social_club": {
+          "position": "right",
+          "door": [
+            0.652,
+            0.398,
+            0.696,
+            0.556
+          ],
+          "storefront_hit_area": [
+            0.648,
+            0.38,
+            0.77,
+            0.56
+          ],
+          "enters_clip": "transition-club"
+        }
+      }
+    },
+    "boutique-interior.jpg": {
+      "source": "stills/plate-boutique.jpg",
+      "size": [
+        1280,
+        720
+      ],
+      "rack_box": [
+        0.095,
+        0.148,
+        0.578,
+        0.995
+      ]
+    },
+    "records-interior.jpg": {
+      "source": "stills/plate-record-store.jpg",
+      "size": [
+        1280,
+        720
+      ],
+      "crate_box": [
+        0.0,
+        0.515,
+        0.935,
+        1.0
+      ],
+      "note": "foreground crate of vinyl; left edge is cut off by the frame"
+    },
+    "social-club-interior.jpg": {
+      "source": "stills/plate-social-club-lived-in.jpg",
+      "size": [
+        1280,
+        720
+      ],
+      "seats_left_to_right": {
+        "Fuego Base": {
+          "head": [
+            0.097,
+            0.423
+          ],
+          "face_box": [
+            0.066,
+            0.334,
+            0.128,
+            0.513
+          ],
+          "person_box": [
+            0.0,
+            0.3,
+            0.15,
+            0.99
+          ],
+          "portrait": "characters/fuego-base.jpg"
+        },
+        "Sule": {
+          "head": [
+            0.191,
+            0.4
+          ],
+          "face_box": [
+            0.163,
+            0.326,
+            0.219,
+            0.473
+          ],
+          "person_box": [
+            0.125,
+            0.305,
+            0.285,
+            0.76
+          ],
+          "portrait": "characters/sule.jpg"
+        },
+        "Flames Dot Malik": {
+          "head": [
+            0.344,
+            0.416
+          ],
+          "face_box": [
+            0.32,
+            0.357,
+            0.368,
+            0.475
+          ],
+          "person_box": [
+            0.285,
+            0.335,
+            0.42,
+            0.64
+          ],
+          "portrait": "characters/flames-dot-malik.jpg"
+        },
+        "Benny the Butcher": {
+          "head": [
+            0.503,
+            0.372
+          ],
+          "face_box": [
+            0.481,
+            0.318,
+            0.524,
+            0.427
+          ],
+          "person_box": [
+            0.4,
+            0.3,
+            0.6,
+            0.605
+          ],
+          "portrait": "characters/benny-social-club.jpg",
+          "role": "head of the table, facing camera"
+        },
+        "Heem B$F": {
+          "head": [
+            0.701,
+            0.411
+          ],
+          "face_box": [
+            0.679,
+            0.36,
+            0.723,
+            0.463
+          ],
+          "person_box": [
+            0.64,
+            0.335,
+            0.755,
+            0.64
+          ],
+          "portrait": "characters/heem-bsf.jpg"
+        },
+        "OT the Real": {
+          "head": [
+            0.8,
+            0.414
+          ],
+          "face_box": [
+            0.775,
+            0.344,
+            0.826,
+            0.483
+          ],
+          "person_box": [
+            0.745,
+            0.32,
+            0.86,
+            0.8
+          ],
+          "portrait": "characters/ot-the-real.jpg"
+        },
+        "Rick Hyde": {
+          "head": [
+            0.88,
+            0.436
+          ],
+          "face_box": [
+            0.849,
+            0.358,
+            0.911,
+            0.514
+          ],
+          "person_box": [
+            0.835,
+            0.27,
+            1.0,
+            0.99
+          ],
+          "portrait": "characters/rick-hyde.jpg"
+        }
+      },
+      "note": "Identities checked by face recognition against the artist references. This lived-in plate seats 7 people; ElCamino, Duckman and Loveboat Luciano are not in it (their portraits are still in characters/)."
+    }
+  },
+  "mobile": {
+    "note": "Mobile plates are 9:16 crops of the 1280x720 plates (crop width 405). Coordinates below are normalized to each mobile plate; values outside 0-1 are off-screen in that crop.",
+    "street-playable.jpg": {
+      "source": "plates-mobile/plate-street-standing-9x16.jpg",
+      "size": [
+        405,
+        720
+      ],
+      "crop_x_in_1280": 358,
+      "doorways": {
+        "boutique": {
+          "position": "left",
+          "door": [
+            -0.182,
+            0.392,
+            -0.088,
+            0.568
+          ],
+          "lit_window_clothes": [
+            -0.043,
+            0.352,
+            0.244,
+            0.523
+          ],
+          "storefront_hit_area": [
+            -0.195,
+            0.345,
+            0.254,
+            0.57
+          ],
+          "enters_clip": "transition-boutique"
+        },
+        "record_store": {
+          "position": "center",
+          "door": [
+            0.864,
+            0.404,
+            1.012,
+            0.568
+          ],
+          "lit_window_records": [
+            0.557,
+            0.366,
+            0.842,
+            0.518
+          ],
+          "storefront_hit_area": [
+            0.545,
+            0.36,
+            1.025,
+            0.57
+          ],
+          "enters_clip": "transition-records"
+        },
+        "social_club": {
+          "position": "right",
+          "door": [
+            1.177,
+            0.398,
+            1.316,
+            0.556
+          ],
+          "storefront_hit_area": [
+            1.164,
+            0.38,
+            1.55,
+            0.56
+          ],
+          "enters_clip": "transition-club"
+        }
+      },
+      "note": "this crop shows the center record-store front and part of the boutique window; the boutique door and Social Club door are outside it"
+    },
+    "boutique-interior.jpg": {
+      "source": "plates-mobile/plate-boutique-9x16.jpg",
+      "size": [
+        405,
+        720
+      ],
+      "crop_x_in_1280": 268,
+      "rack_box": [
+        -0.361,
+        0.148,
+        1.165,
+        0.995
+      ]
+    },
+    "records-interior.jpg": {
+      "source": "plates-mobile/plate-record-store-9x16.jpg",
+      "size": [
+        405,
+        720
+      ],
+      "crop_x_in_1280": 458,
+      "crate_box": [
+        -1.131,
+        0.515,
+        1.824,
+        1.0
+      ]
+    },
+    "social-club-interior.jpg": {
+      "source": "plates-mobile/plate-social-club-lived-in-9x16.jpg",
+      "size": [
+        810,
+        1440
+      ],
+      "crop_x_in_1280": 437,
+      "seats": {
+        "Fuego Base": {
+          "head": [
+            -0.772,
+            0.423
+          ],
+          "face_box": [
+            -0.87,
+            0.334,
+            -0.674,
+            0.513
+          ],
+          "person_box": [
+            -1.079,
+            0.3,
+            -0.605,
+            0.99
+          ]
+        },
+        "Sule": {
+          "head": [
+            -0.475,
+            0.4
+          ],
+          "face_box": [
+            -0.564,
+            0.326,
+            -0.387,
+            0.473
+          ],
+          "person_box": [
+            -0.684,
+            0.305,
+            -0.178,
+            0.76
+          ]
+        },
+        "Flames Dot Malik": {
+          "head": [
+            0.008,
+            0.416
+          ],
+          "face_box": [
+            -0.068,
+            0.357,
+            0.084,
+            0.475
+          ],
+          "person_box": [
+            -0.178,
+            0.335,
+            0.248,
+            0.64
+          ]
+        },
+        "Benny the Butcher": {
+          "head": [
+            0.511,
+            0.372
+          ],
+          "face_box": [
+            0.441,
+            0.318,
+            0.577,
+            0.427
+          ],
+          "person_box": [
+            0.185,
+            0.3,
+            0.817,
+            0.605
+          ]
+        },
+        "Heem B$F": {
+          "head": [
+            1.136,
+            0.411
+          ],
+          "face_box": [
+            1.067,
+            0.36,
+            1.206,
+            0.463
+          ],
+          "person_box": [
+            0.944,
+            0.335,
+            1.307,
+            0.64
+          ]
+        },
+        "OT the Real": {
+          "head": [
+            1.449,
+            0.414
+          ],
+          "face_box": [
+            1.37,
+            0.344,
+            1.532,
+            0.483
+          ],
+          "person_box": [
+            1.276,
+            0.32,
+            1.639,
+            0.8
+          ]
+        },
+        "Rick Hyde": {
+          "head": [
+            1.702,
+            0.436
+          ],
+          "face_box": [
+            1.604,
+            0.358,
+            1.8,
+            0.514
+          ],
+          "person_box": [
+            1.56,
+            0.27,
+            2.081,
+            0.99
+          ]
+        }
+      },
+      "note": "Benny is centered; Flames and Heem are partly cut at the edges"
+    }
+  },
+  "clips": {
+    "transition-boutique": "Regenerated: camera walks from the street plate into the LEFT boutique doorway (door beside the lit clothes window) and ends inside boutique-interior.",
+    "transition-records": "Unchanged: enters the CENTER record-store doorway (door right of the framed-records window).",
+    "transition-club": "Unchanged: enters the RIGHT wooden Social Club door.",
+    "posters": "<clip>.jpg is the first frame of <clip>.mp4"
+  }
+}
