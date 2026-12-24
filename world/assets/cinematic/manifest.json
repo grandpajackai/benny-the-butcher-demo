@@ -77,15 +77,21 @@
   "transitions": {
     "boutique": {
       "clip": "transition-boutique.mp4",
-      "poster": "transition-boutique.jpg"
+      "poster": "transition-boutique.jpg",
+      "exitClip": "transition-boutique-exit.mp4",
+      "exitPoster": "transition-boutique-exit.jpg"
     },
     "records": {
       "clip": "transition-records.mp4",
-      "poster": "transition-records.jpg"
+      "poster": "transition-records.jpg",
+      "exitClip": "transition-records-exit.mp4",
+      "exitPoster": "transition-records-exit.jpg"
     },
     "club": {
       "clip": "transition-club.mp4",
-      "poster": "transition-club.jpg"
+      "poster": "transition-club.jpg",
+      "exitClip": "transition-club-exit.mp4",
+      "exitPoster": "transition-club-exit.jpg"
     }
   },
   "interiors": {

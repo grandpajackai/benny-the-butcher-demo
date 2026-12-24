@@ -22,6 +22,10 @@ On a phone, the street and The Social Club pan across the wide plates so every d
 
 In The Social Club, drag sideways to turn from Benny at the head of the table to the side corner, where ElCamino, Duckman, and Loveboat Luciano are sitting. Drag back to return to Benny. Approach a person to open Instagram or Spotify.
 
+Inside a room, Back to Montana Ave returns to the street. Escape and a downward pull from the top do the same. The hairline room links, and the BSF menu, move between Montana Ave, the Boutique, the Record Store, the Social Club, and the Walkthrough.
+
+Cutscenes and doorway clips hand off on two video buffers, so the next clip fades in only after its first frame is painted. The Social Club idle is a forward loop: smoke rises, and the glass reach does not play backward.
+
 Boutique garments are the photographed pieces on wooden hangers, hung on the filmed rail. Drag a piece along the rail and pull it forward. The red Carnicero hoodie plays the filmed slide, then the piece hangs forward from the rail. Record-store sleeves use the real album covers, seated in the filmed crate.
 
 ## Reachable pages
