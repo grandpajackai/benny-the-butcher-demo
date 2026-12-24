@@ -90,9 +90,15 @@ html, body {
 #hangers[hidden],
 #fore[hidden] { display: none !important; }
 
-.picture > video { opacity: 0; }
+.picture > video {
+  opacity: 0;
+  z-index: 1;
+  transition: opacity 0.48s ease;
+}
 .picture > video.is-on { opacity: 1; }
-.picture > img.is-off { opacity: 0; }
+.picture > video.is-warming { opacity: 0.02; }
+.picture > video.is-front { z-index: 2; }
+.picture > img.is-off { opacity: 0; transition: opacity 0.48s ease; }
 
 .world-layer {
   position: absolute;
@@ -335,21 +341,110 @@ html, body {
 .inspect[hidden],
 .titles[hidden] { display: none !important; }
 
-.quiet-panel a {
+.stage.menu-open .room-switch { opacity: 0; pointer-events: none; }
+
+.quiet-panel a,
+.quiet-panel button {
   color: rgba(243, 236, 225, 0.7);
   text-decoration: none;
   font-size: 12px;
   letter-spacing: 0.08em;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  padding: 0 0 2px;
+  text-align: right;
+  cursor: pointer;
+  font-family: var(--sans);
+}
+
+.quiet-panel button.is-here,
+.quiet-panel a:hover,
+.quiet-panel button:hover {
+  color: var(--bone);
+  border-bottom-color: rgba(196, 164, 106, 0.55);
+}
+
+.room-exit {
+  position: absolute;
+  left: 18px;
+  top: 16px;
+  z-index: 12;
+  border: 0;
+  border-bottom: 1px solid rgba(243, 236, 225, 0.38);
+  background: transparent;
+  color: rgba(243, 236, 225, 0.82);
+  font-family: var(--serif);
+  font-size: 16px;
+  letter-spacing: 0.03em;
+  padding: 0 0 3px;
+  cursor: pointer;
+}
+
+.room-exit[hidden],
+.edge-cue[hidden],
+.room-switch[hidden] { display: none !important; }
+
+.edge-cue {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  z-index: 11;
+  width: 42px;
+  height: 1px;
+  transform: translateX(-50%);
+  background: rgba(243, 236, 225, 0.34);
+  pointer-events: none;
+}
+
+.room-switch {
+  position: absolute;
+  left: 18px;
+  bottom: 16px;
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  max-width: calc(100% - 88px);
+}
+
+.room-switch button,
+.room-switch a {
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: rgba(243, 236, 225, 0.4);
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: 0 0 2px;
+  cursor: pointer;
+}
+
+.room-switch button.is-here {
+  color: rgba(243, 236, 225, 0.82);
+  border-bottom-color: rgba(196, 164, 106, 0.7);
 }
 
 .stage[data-scene="opening"] .quiet-mark,
 .stage[data-scene="opening"] .quiet-panel,
-.stage[data-scene="transition"] .quiet-mark { opacity: 0; pointer-events: none; }
+.stage[data-scene="opening"] .room-switch,
+.stage[data-scene="opening"] .room-exit,
+.stage[data-scene="transition"] .quiet-mark,
+.stage[data-scene="transition"] .room-switch,
+.stage[data-scene="transition"] .room-exit,
+.stage[data-scene="transition"] .edge-cue { opacity: 0; pointer-events: none; }
 
 @media (max-width: 800px) {
   .letterbox { box-shadow: inset 0 18px 0 #050403, inset 0 -18px 0 #050403; }
   .titles { left: 6vw; bottom: 10vh; }
   .presence, .inspect { left: 6vw; right: 6vw; bottom: 7vh; }
+  .room-exit { top: 14px; left: 14px; font-size: 15px; }
+  .room-switch { left: 14px; bottom: 14px; gap: 10px 12px; max-width: calc(100% - 72px); }
+  .room-switch button, .room-switch a { font-size: 10px; letter-spacing: 0.1em; }
+  .quiet-mark { right: 14px; bottom: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

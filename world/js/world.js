@@ -4,8 +4,17 @@
   const stage = document.getElementById("stage");
   const picture = document.getElementById("picture");
   const plateEl = document.getElementById("plate");
-  const loopEl = document.getElementById("loop");
-  const shotEl = document.getElementById("shot");
+  const loopA = document.getElementById("loopA");
+  const loopB = document.getElementById("loopB");
+  const shotA = document.getElementById("shotA");
+  const shotB = document.getElementById("shotB");
+  const videos = [loopA, loopB, shotA, shotB];
+  let loopFront = loopA;
+  let loopBack = loopB;
+  let shotFront = shotA;
+  let shotBack = shotB;
+  let handoffGen = 0;
+  const FADE_MS = 480;
   const foreEl = document.getElementById("fore");
   const shadeEl = document.getElementById("shade");
   const hangersEl = document.getElementById("hangers");
@@ -21,6 +30,9 @@
   const inspectEl = document.getElementById("inspect");
   const quietMark = document.getElementById("quiet-mark");
   const quietPanel = document.getElementById("quiet-panel");
+  const roomExit = document.getElementById("room-exit");
+  const edgeCue = document.getElementById("edge-cue");
+  const roomSwitch = document.getElementById("room-switch");
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const BENNY = {
@@ -73,6 +85,25 @@
   function setScene(name) {
     scene = name;
     stage.dataset.scene = name;
+    syncNav();
+  }
+
+  function currentPlace() {
+    if (scene === "street") return "street";
+    if (scene === "boutique" || scene === "records" || scene === "club") return scene;
+    return "";
+  }
+
+  function syncNav() {
+    const place = currentPlace();
+    const inRoom = place === "boutique" || place === "records" || place === "club";
+    const canNav = place === "street" || inRoom;
+    if (roomExit) roomExit.hidden = !inRoom;
+    if (edgeCue) edgeCue.hidden = !inRoom;
+    if (roomSwitch) roomSwitch.hidden = !canNav;
+    document.querySelectorAll("[data-place]").forEach((el) => {
+      el.classList.toggle("is-here", el.dataset.place === place);
+    });
   }
 
   function showTitles(kicker, main) {
@@ -153,7 +184,7 @@
   }
 
   function holdFrame(video) {
-    if (!video.videoWidth) return;
+    if (!video || !video.videoWidth) return;
     holdCanvas.width = video.videoWidth;
     holdCanvas.height = video.videoHeight;
     holdCanvas.getContext("2d").drawImage(video, 0, 0);
@@ -161,83 +192,151 @@
     plateEl.classList.remove("is-off");
   }
 
-  function revealWhenPainted(video, done) {
-    const paint = () => {
-      video.classList.add("is-on");
+  function pictureVideo() {
+    const front = videos.find((video) => video.classList.contains("is-front") && video.classList.contains("is-on") && video.videoWidth);
+    if (front) return front;
+    return videos.find((video) => video.classList.contains("is-on") && video.videoWidth) || null;
+  }
+
+  function prepareVideo(video, url, loop) {
+    video.loop = !!loop;
+    video.muted = true;
+    video.playsInline = true;
+    if (!video.src || !video.src.endsWith(url)) {
+      video.src = url;
+      video.load();
+    } else {
+      try { video.currentTime = 0; } catch (err) {}
+    }
+  }
+
+  function waitForPaintedFrame(video) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        video.classList.remove("is-warming");
+        resolve();
+      };
+      const ready = () => video.readyState >= 2 && video.currentTime > 0;
+      const arm = () => {
+        if (settled) return;
+        if (!ready()) {
+          window.requestAnimationFrame(arm);
+          return;
+        }
+        if (video.requestVideoFrameCallback) {
+          video.requestVideoFrameCallback(() => finish());
+          window.setTimeout(() => {
+            if (!settled && ready()) finish();
+          }, 180);
+        } else finish();
+      };
+      video.classList.add("is-warming");
+      arm();
+    });
+  }
+
+  function crossfadeTo(incoming, done) {
+    const outgoing = videos.filter((video) => video !== incoming && video.classList.contains("is-on"));
+    outgoing.forEach((video) => {
+      video.pause();
+      video.classList.remove("is-front");
+    });
+    incoming.classList.remove("is-warming");
+    incoming.classList.add("is-front");
+    incoming.classList.add("is-on");
+    window.setTimeout(() => {
+      outgoing.forEach((video) => video.classList.remove("is-on"));
       plateEl.classList.add("is-off");
       if (done) done();
-    };
-    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(paint);
-    else window.setTimeout(paint, 40);
+    }, FADE_MS);
   }
 
   function playShot(src, poster, dir, onEnded) {
-    loopEl.classList.remove("is-on");
-    loopEl.pause();
-    if (!shotEl.classList.contains("is-on")) {
+    const gen = ++handoffGen;
+    const outgoing = pictureVideo();
+    if (outgoing) holdFrame(outgoing);
+    else if (poster) {
       plateEl.src = asset(poster, dir);
       plateEl.classList.remove("is-off");
     }
 
     if (reducedMotion || !src) {
-      shotEl.classList.remove("is-on");
-      window.setTimeout(onEnded, reducedMotion ? 700 : 1400);
+      window.setTimeout(() => {
+        if (gen === handoffGen && onEnded) onEnded();
+      }, reducedMotion ? 700 : 1400);
       return;
     }
 
+    const incoming = shotBack;
     const url = asset(src, dir);
-    const start = () => {
-      shotEl.src = url;
-      const finish = () => {
-        shotEl.removeEventListener("ended", finish);
-        holdFrame(shotEl);
-        shotEl.classList.remove("is-on");
-        onEnded();
-      };
-      shotEl.addEventListener("ended", finish);
-      const play = shotEl.play();
-      if (play && play.then) {
-        play.then(() => revealWhenPainted(shotEl)).catch(() => {
-          shotEl.classList.remove("is-on");
-          plateEl.classList.remove("is-off");
-          window.setTimeout(onEnded, 1400);
-        });
-      } else {
-        revealWhenPainted(shotEl);
-      }
+    prepareVideo(incoming, url, false);
+    let faded = false;
+    let ended = false;
+    const finish = () => {
+      if (gen !== handoffGen || !faded || !ended) return;
+      incoming.pause();
+      holdFrame(incoming);
+      if (onEnded) onEnded();
     };
-
-    if (shotEl.classList.contains("is-on") && shotEl.videoWidth) holdFrame(shotEl);
-    shotEl.classList.remove("is-on");
-    start();
+    const onEndedEvent = () => {
+      incoming.removeEventListener("ended", onEndedEvent);
+      ended = true;
+      finish();
+    };
+    incoming.addEventListener("ended", onEndedEvent);
+    const play = incoming.play();
+    const started = play && play.then ? play : Promise.resolve();
+    started.then(() => waitForPaintedFrame(incoming)).then(() => {
+      if (gen !== handoffGen) return;
+      crossfadeTo(incoming, () => {
+        if (gen !== handoffGen) return;
+        shotFront = incoming;
+        shotBack = incoming === shotA ? shotB : shotA;
+        faded = true;
+        if (incoming.ended) ended = true;
+        finish();
+      });
+    }).catch(() => {
+      if (gen !== handoffGen) return;
+      plateEl.classList.remove("is-off");
+      window.setTimeout(() => {
+        if (gen === handoffGen && onEnded) onEnded();
+      }, 1400);
+    });
   }
 
   function showPlate(plateName, loopName, dir) {
-    shotEl.pause();
+    const gen = ++handoffGen;
+    const outgoing = pictureVideo();
+    if (outgoing) holdFrame(outgoing);
     plateEl.src = asset(plateName, dir);
-    plateEl.classList.remove("is-off");
+    if (!outgoing) plateEl.classList.remove("is-off");
+
     if (!reducedMotion && loopName) {
+      const incoming = loopBack;
       const url = asset(loopName, dir);
-      const begin = () => {
-        loopEl.classList.add("is-on");
-        revealWhenPainted(loopEl, () => {
-          shotEl.classList.remove("is-on");
+      prepareVideo(incoming, url, true);
+      const play = incoming.play();
+      const started = play && play.then ? play : Promise.resolve();
+      started.then(() => waitForPaintedFrame(incoming)).then(() => {
+        if (gen !== handoffGen) return;
+        crossfadeTo(incoming, () => {
+          if (gen !== handoffGen) return;
+          loopFront = incoming;
+          loopBack = incoming === loopA ? loopB : loopA;
         });
-      };
-      if (loopEl.src.endsWith(url) && loopEl.readyState >= 2) {
-        loopEl.play().then(begin).catch(() => {});
-      } else {
-        loopEl.src = url;
-        loopEl.play().then(begin).catch(() => {
-          loopEl.classList.remove("is-on");
-          plateEl.classList.remove("is-off");
-          shotEl.classList.remove("is-on");
-        });
-      }
+      }).catch(() => {
+        if (gen !== handoffGen) return;
+        plateEl.classList.remove("is-off");
+      });
     } else {
-      loopEl.classList.remove("is-on");
-      loopEl.pause();
-      shotEl.classList.remove("is-on");
+      videos.forEach((video) => {
+        video.pause();
+        video.classList.remove("is-on", "is-front");
+      });
       plateEl.classList.remove("is-off");
     }
   }
@@ -309,8 +408,8 @@
   }
 
   function pictureSource() {
-    if (loopEl.classList.contains("is-on") && loopEl.videoWidth) return loopEl;
-    if (shotEl.classList.contains("is-on") && shotEl.videoWidth) return shotEl;
+    const live = pictureVideo();
+    if (live) return live;
     if (plateImage) return plateImage;
     if (plateEl.naturalWidth) return plateEl;
     return null;
@@ -650,8 +749,56 @@
     preload(asset(manifest.transitions.boutique.clip));
     preload(asset(manifest.transitions.records.clip));
     preload(asset(manifest.transitions.club.clip));
+    preload(asset(manifest.transitions.boutique.exitClip));
+    preload(asset(manifest.transitions.records.exitClip));
+    preload(asset(manifest.transitions.club.exitClip));
     setAmbience("street");
     if (fromSettle) stage.classList.add("is-settled");
+  }
+
+  function leaveRoom() {
+    if (scene !== "boutique" && scene !== "records" && scene !== "club") return;
+    const place = scene;
+    hideOverlays();
+    quietPanel.hidden = true;
+    quietMark.setAttribute("aria-expanded", "false");
+    stage.classList.remove("menu-open");
+    const wide = isMobile() && manifest.street.wideOnMobile;
+    preload(asset(manifest.street.loop, sceneDir(wide)));
+    if (place === "club" && clubCorner === "side") {
+      setScene("transition");
+      clearLayer();
+      showTitles("", "");
+      enterStreet(false);
+      return;
+    }
+    const tr = manifest.transitions[place];
+    setScene("transition");
+    clearLayer();
+    showTitles("", "");
+    fitPicture(isMobile() ? 9 / 16 : 16 / 9, false);
+    look.tx = look.ty = look.x = look.y = 0;
+    playShot(tr.exitClip || tr.clip, tr.exitPoster || tr.poster, formatDir, () => enterStreet(false));
+  }
+
+  function goPlace(place) {
+    quietPanel.hidden = true;
+    quietMark.setAttribute("aria-expanded", "false");
+    stage.classList.remove("menu-open");
+    if (!place || scene === "opening" || scene === "transition" || scene === "boot") return;
+    if (place === "street") {
+      if (scene === "street") return;
+      leaveRoom();
+      return;
+    }
+    if (place === scene) return;
+    if (scene === "street") {
+      walkInto(place);
+      return;
+    }
+    if (scene === "boutique" || scene === "records" || scene === "club") {
+      enterInterior(place);
+    }
   }
 
   function walkInto(place) {
@@ -704,6 +851,8 @@
         preload(asset(side.loop, isMobile() ? formatDir : formatDir));
       }
     }
+    const exit = manifest.transitions[place];
+    if (exit && exit.exitClip) preload(asset(exit.exitClip));
   }
 
   function rackSpec(interior) {
@@ -1058,9 +1207,11 @@
 
   function skipOpening() {
     if (scene !== "opening") return;
-    shotEl.pause();
-    if (shotEl.videoWidth) holdFrame(shotEl);
-    shotEl.classList.remove("is-on");
+    const live = pictureVideo();
+    if (live) {
+      live.pause();
+      holdFrame(live);
+    }
     enterStreet(false);
   }
 
@@ -1087,7 +1238,7 @@
 
   function onPointerDown(e) {
     unlockAudio();
-    if (e.target.closest("a, .quiet-mark, .quiet-panel, .presence, .inspect")) return;
+    if (e.target.closest("a, button.room-exit, .room-switch, .quiet-mark, .quiet-panel, .presence, .inspect")) return;
     if (scene === "opening") {
       skipOpening();
       return;
@@ -1268,7 +1419,9 @@
       if (door && towardDoor) walkInto(door.dataset.door);
       else if (door && drag.kind === "door" && !drag.moved) walkInto(door.dataset.door);
     } else if ((scene === "boutique" || scene === "records" || scene === "club") && totalY > 100 && Math.abs(totalX) < 90) {
-      enterStreet(false);
+      leaveRoom();
+    } else if ((scene === "boutique" || scene === "records" || scene === "club") && drag.y < 72 && totalY > 56 && Math.abs(totalX) < 120) {
+      leaveRoom();
     } else if (scene === "club" && drag.kind === "look") {
       const near = [...layer.querySelectorAll(".seat.is-near")][0];
       if (near && Math.hypot(totalX, totalY) < 10) openPresence(personById(near.dataset.person));
@@ -1391,6 +1544,19 @@
     const open = quietPanel.hidden;
     quietPanel.hidden = !open;
     quietMark.setAttribute("aria-expanded", String(open));
+    stage.classList.toggle("menu-open", open);
+  });
+
+  roomExit.addEventListener("click", (e) => {
+    e.stopPropagation();
+    leaveRoom();
+  });
+
+  document.querySelectorAll("[data-place]").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      goPlace(el.dataset.place);
+    });
   });
 
   stage.addEventListener("pointerdown", onPointerDown);
@@ -1401,7 +1567,11 @@
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (scene === "opening") skipOpening();
-      else if (scene === "boutique" || scene === "records" || scene === "club") enterStreet(false);
+      else if (!quietPanel.hidden) {
+        quietPanel.hidden = true;
+        quietMark.setAttribute("aria-expanded", "false");
+        stage.classList.remove("menu-open");
+      } else if (scene === "boutique" || scene === "records" || scene === "club") leaveRoom();
       hideOverlays();
     }
   });

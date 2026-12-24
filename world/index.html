@@ -15,8 +15,10 @@
   <div id="stage" class="stage" data-scene="boot">
     <div class="picture" id="picture">
       <img id="plate" alt="" />
-      <video id="loop" muted playsinline loop preload="auto"></video>
-      <video id="shot" muted playsinline preload="auto"></video>
+      <video id="loopA" class="loop" muted playsinline loop preload="auto"></video>
+      <video id="loopB" class="loop" muted playsinline loop preload="auto"></video>
+      <video id="shotA" class="shot" muted playsinline preload="auto"></video>
+      <video id="shotB" class="shot" muted playsinline preload="auto"></video>
       <img id="shade" alt="" hidden />
       <canvas id="composite" hidden></canvas>
       <div class="world-layer" id="world-layer"></div>
@@ -35,8 +37,23 @@
     <div class="presence" id="presence" hidden></div>
     <div class="inspect" id="inspect" hidden></div>
 
+    <button class="room-exit" id="room-exit" type="button" hidden>Back to Montana Ave</button>
+    <div class="edge-cue" id="edge-cue" hidden aria-hidden="true"></div>
+
+    <nav class="room-switch" id="room-switch" hidden aria-label="Rooms">
+      <button type="button" data-place="street">Montana Ave</button>
+      <button type="button" data-place="boutique">Boutique</button>
+      <button type="button" data-place="records">Record Store</button>
+      <button type="button" data-place="club">Social Club</button>
+      <a href="walkthrough.html">Walkthrough</a>
+    </nav>
+
     <button class="quiet-mark" id="quiet-mark" type="button" aria-expanded="false" aria-controls="quiet-panel">BSF</button>
     <div class="quiet-panel" id="quiet-panel" hidden>
+      <button type="button" data-place="street">Montana Ave</button>
+      <button type="button" data-place="boutique">Boutique</button>
+      <button type="button" data-place="records">Record Store</button>
+      <button type="button" data-place="club">Social Club</button>
       <a href="walkthrough.html">Walkthrough</a>
     </div>
   </div>
