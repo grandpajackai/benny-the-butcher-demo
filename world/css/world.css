@@ -186,6 +186,7 @@ canvas.is-inert[hidden] { display: none !important; }
 
 .storefront-sign[data-shop="boutique"] { font-size: clamp(9px, 1.02vw, 14px); }
 .storefront-sign[data-shop="records"] { font-size: clamp(9px, 0.98vw, 13px); }
+.storefront-sign[data-shop="records"] .blade { top: 104%; }
 .storefront-sign[data-shop="club"] { font-size: clamp(9px, 0.94vw, 13px); }
 
 .shop-crate {
