@@ -458,7 +458,7 @@
       },
       {
         id: "records",
-        x: 0.456, y: 0.330, w: 0.140, rot: 0.2,
+        x: 0.456, y: 0.312, w: 0.140, rot: 0.2,
         fascia: "Record Store",
         blade: "VINYL",
         window: "Montana"
