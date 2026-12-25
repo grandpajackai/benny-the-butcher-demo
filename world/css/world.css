@@ -394,6 +394,10 @@ img.shop-edge {
   bottom: 7vh;
   z-index: 11;
   transform: translateX(-50%);
+  text-align: center;
+  width: max-content;
+  max-width: 86vw;
+  line-height: 1.45;
   color: rgba(243, 236, 225, 0.72);
   font-size: 12px;
   letter-spacing: 0.14em;
@@ -459,7 +463,7 @@ img.shop-edge {
   width: min(540px, 100%);
   height: 100%;
   padding: 28px 24px 32px;
-  background: rgba(8, 6, 5, 0.92);
+  background: rgba(8, 6, 5, 0.96);
   border-left: 1px solid rgba(221, 192, 145, 0.22);
   overflow: auto;
 }
