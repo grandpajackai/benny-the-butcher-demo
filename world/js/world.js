@@ -169,6 +169,7 @@
 
   function closeCollection() {
     collection.hidden = true;
+    if (scene === "boutique") viewAll.hidden = false;
   }
 
   function hideOverlays() {
@@ -676,6 +677,7 @@
 
   function fillCollection() {
     collectionGrid.innerHTML = "";
+    viewAll.textContent = "View all " + wardrobe.items.length;
     wardrobe.items.forEach((g, i) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -773,6 +775,8 @@
 
   function openPresence(person) {
     if (!person) return;
+    hintEl.classList.remove("is-on");
+    hintEl.hidden = true;
     const links = [];
     if (person.spotifyUrl) links.push({ label: "Spotify", href: person.spotifyUrl });
     if (person.instagramUrl) links.push({ label: "Instagram", href: person.instagramUrl });
@@ -910,7 +914,8 @@
   function onPointerDown(e) {
     unlockAudio();
     if (e.target.closest("a, button, dialog, .collection-drawer, #caption")) {
-      if (!(scene === "street" && e.target.closest(".doorway"))) return;
+      if (!(scene === "street" && e.target.closest(".doorway")) &&
+          !(scene === "club" && e.target.closest(".seat"))) return;
     }
     if (scene === "opening") {
       skipOpening();
@@ -947,6 +952,8 @@
       if (slot >= 0) {
         drag.kind = "sleeve";
         drag.slot = slot;
+      } else if (crate.lifted) {
+        drag.kind = "sleeve-empty";
       }
     } else if (scene === "club") {
       const seatEl = e.target.closest(".seat");
@@ -1073,6 +1080,9 @@
         else if (crate.lifted) inspectRecord(crate.lifted.album);
         else hideCaption();
       }
+    } else if (drag.kind === "sleeve-empty" && dist < tapSlop(e)) {
+      crate.returnLifted();
+      hideCaption();
     } else if (drag.kind === "seat" && !drag.moved) {
       openPresence(personById(drag.person));
     } else if (scene === "club" && (drag.kind === "look" || drag.kind === "seat") && Math.abs(totalX) > 72 && Math.abs(totalX) > Math.abs(totalY) * 1.15) {
@@ -1094,6 +1104,11 @@
     } else if (scene === "club" && drag.kind === "look") {
       const near = [...layer.querySelectorAll(".seat.is-near")][0];
       if (near && Math.hypot(totalX, totalY) < 10) openPresence(personById(near.dataset.person));
+      else if (!drag.moved && !captionEl.hidden) {
+        hideCaption();
+        stage.style.setProperty("--look-z", "1");
+        layer.querySelectorAll(".seat").forEach((el) => el.classList.remove("is-active"));
+      }
     }
 
     drag = null;
@@ -1173,6 +1188,11 @@
 
   viewAll.addEventListener("click", (e) => {
     e.stopPropagation();
+    if (wardrobe.inspecting != null) {
+      wardrobe.returnToRack();
+      hideCaption();
+    }
+    viewAll.hidden = true;
     collection.hidden = false;
   });
 
