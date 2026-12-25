@@ -26,7 +26,9 @@ Inside a room, Back to Montana Ave returns to the street. Escape and a downward 
 
 Cutscenes and doorway clips hand off on two video buffers, so the next clip fades in only after its first frame is painted. The Social Club idle is a forward loop: smoke rises, and the glass reach does not play backward.
 
-Boutique garments are the photographed pieces on wooden hangers, hung on the filmed rail. Drag a piece along the rail and pull it forward. The red Carnicero hoodie plays the filmed slide, then the piece hangs forward from the rail. Record-store sleeves use the real album covers, seated in the filmed crate.
+Boutique garments are the photographed pieces on wooden hangers, packed side-on along the filmed rail and drawn with a WebGL2 cloth mesh. Slide a piece to rearrange the rack, or pull it forward to inspect it. Record-store sleeves use the real album covers, seated in the filmed crate with the wooden lip in front. Selected garments, records, and Social Club artists are named in lower-left editorial type over the picture.
+
+The Social Club idle is the original filmed loop. Each Montana Ave doorway carries in-world fascia lettering so the Boutique, Record Store, and Social Club read from the street.
 
 ## Reachable pages
 

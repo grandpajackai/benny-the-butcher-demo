@@ -19,11 +19,10 @@
       <video id="loopB" class="loop" muted playsinline loop preload="auto"></video>
       <video id="shotA" class="shot" muted playsinline preload="auto"></video>
       <video id="shotB" class="shot" muted playsinline preload="auto"></video>
-      <img id="shade" alt="" hidden />
-      <canvas id="composite" hidden></canvas>
+      <canvas id="wardrobe-prerender" class="shop-wardrobe is-inert" hidden></canvas>
+      <canvas id="wardrobe" class="shop-wardrobe" hidden></canvas>
+      <canvas id="wardrobe-inspect" class="shop-wardrobe-inspect" hidden></canvas>
       <div class="world-layer" id="world-layer"></div>
-      <img id="hangers" alt="" hidden />
-      <img id="fore" alt="" hidden />
     </div>
     <div class="grain" aria-hidden="true"></div>
     <div class="vignette" aria-hidden="true"></div>
@@ -34,32 +33,35 @@
       <h1 class="title-main" id="title-main"></h1>
     </div>
 
-    <div class="presence" id="presence" hidden></div>
-    <div class="inspect" id="inspect" hidden></div>
+    <div id="caption" hidden></div>
+    <div class="gesture-hint" id="gesture-hint" hidden></div>
+    <div class="hook-marker" id="hook-marker" hidden aria-hidden="true"></div>
 
-    <button class="room-exit" id="room-exit" type="button" hidden>Back to Montana Ave</button>
-    <div class="edge-cue" id="edge-cue" hidden aria-hidden="true"></div>
+    <button class="room-exit" id="room-exit" type="button" hidden>← Montana Ave.</button>
+    <button class="view-all" id="view-all" type="button" hidden>View all</button>
 
-    <nav class="room-switch" id="room-switch" hidden aria-label="Rooms">
+    <aside class="collection-drawer" id="collection" hidden aria-label="Boutique collection">
+      <div class="collection-head">
+        <p class="collection-kicker">BSF Boutique</p>
+        <button type="button" class="collection-close" id="collection-close">Close</button>
+      </div>
+      <div class="collection-grid" id="collection-grid"></div>
+    </aside>
+
+    <button class="quiet-mark" id="quiet-mark" type="button" aria-expanded="false" aria-controls="room-menu">BSF</button>
+    <dialog class="room-menu" id="room-menu">
+      <p class="room-menu-kicker">Montana Ave.</p>
       <button type="button" data-place="street">Montana Ave</button>
       <button type="button" data-place="boutique">Boutique</button>
       <button type="button" data-place="records">Record Store</button>
       <button type="button" data-place="club">Social Club</button>
       <a href="walkthrough.html">Walkthrough</a>
-    </nav>
-
-    <button class="quiet-mark" id="quiet-mark" type="button" aria-expanded="false" aria-controls="quiet-panel">BSF</button>
-    <div class="quiet-panel" id="quiet-panel" hidden>
-      <button type="button" data-place="street">Montana Ave</button>
-      <button type="button" data-place="boutique">Boutique</button>
-      <button type="button" data-place="records">Record Store</button>
-      <button type="button" data-place="club">Social Club</button>
-      <a href="walkthrough.html">Walkthrough</a>
-    </div>
+    </dialog>
   </div>
 
-  <script src="../data.js"></script>
   <script src="data.js"></script>
+  <script src="js/wardrobe.js"></script>
+  <script src="js/crate.js"></script>
   <script src="js/world.js"></script>
 </body>
 </html>

@@ -15,26 +15,27 @@
   let shotBack = shotB;
   let handoffGen = 0;
   const FADE_MS = 480;
-  const foreEl = document.getElementById("fore");
-  const shadeEl = document.getElementById("shade");
-  const hangersEl = document.getElementById("hangers");
-  const compositeEl = document.getElementById("composite");
-  const compositeCtx = compositeEl.getContext("2d");
-  const imageCache = new Map();
-  let plateImage = null;
   const layer = document.getElementById("world-layer");
   const titles = document.getElementById("titles");
   const titleKicker = document.getElementById("title-kicker");
   const titleMain = document.getElementById("title-main");
-  const presenceEl = document.getElementById("presence");
-  const inspectEl = document.getElementById("inspect");
+  const captionEl = document.getElementById("caption");
   const quietMark = document.getElementById("quiet-mark");
-  const quietPanel = document.getElementById("quiet-panel");
+  const roomMenu = document.getElementById("room-menu");
   const roomExit = document.getElementById("room-exit");
-  const edgeCue = document.getElementById("edge-cue");
-  const roomSwitch = document.getElementById("room-switch");
+  const viewAll = document.getElementById("view-all");
+  const collection = document.getElementById("collection");
+  const collectionGrid = document.getElementById("collection-grid");
+  const collectionClose = document.getElementById("collection-close");
+  const hintEl = document.getElementById("gesture-hint");
+  const hookMarker = document.getElementById("hook-marker");
+  const wardrobeCanvas = document.getElementById("wardrobe");
+  const wardrobeInspect = document.getElementById("wardrobe-inspect");
+  const wardrobePrerender = document.getElementById("wardrobe-prerender");
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const params = new URLSearchParams(location.search);
+  const skipBoot = params.get("skip") === "1";
   const BENNY = {
     id: "benny",
     name: "Benny the Butcher",
@@ -53,17 +54,17 @@
   let look = { x: 0, y: 0, tx: 0, ty: 0 };
   let drag = null;
   let openingIndex = 0;
-  let garments = [];
-  let sleeves = [];
-  let held = null;
-  let inspectAlbum = null;
-  let recordTurn = 0;
   let clubCorner = "head";
-  let slideGarment = null;
   let plateAspect = 16 / 9;
   let wideDir = "desktop/";
   const preloadCache = new Map();
   const holdCanvas = document.createElement("canvas");
+  const imageCache = new Map();
+  const hinted = {};
+  const wardrobe = new window.BSFWardrobe();
+  const crate = new window.BSFCrate();
+  let wardrobeMounted = false;
+  let pendingPlace = "";
 
   let audioCtx = null;
   let ambience = null;
@@ -97,11 +98,9 @@
   function syncNav() {
     const place = currentPlace();
     const inRoom = place === "boutique" || place === "records" || place === "club";
-    const canNav = place === "street" || inRoom;
-    if (roomExit) roomExit.hidden = !inRoom;
-    if (edgeCue) edgeCue.hidden = !inRoom;
-    if (roomSwitch) roomSwitch.hidden = !canNav;
-    document.querySelectorAll("[data-place]").forEach((el) => {
+    roomExit.hidden = !inRoom;
+    viewAll.hidden = place !== "boutique";
+    roomMenu.querySelectorAll("[data-place]").forEach((el) => {
       el.classList.toggle("is-here", el.dataset.place === place);
     });
   }
@@ -116,26 +115,68 @@
     titles.hidden = false;
   }
 
-  function hideOverlays() {
-    presenceEl.hidden = true;
-    inspectEl.hidden = true;
-    presenceEl.innerHTML = "";
-    inspectEl.innerHTML = "";
-    if (inspectAlbum) {
-      inspectAlbum.pulled = 0;
-      inspectAlbum.x = inspectAlbum.homeX;
-      inspectAlbum.y = inspectAlbum.homeY;
-      inspectAlbum.rot = inspectAlbum.homeRot;
-      inspectAlbum.el.classList.remove("is-pulled");
-    }
-    inspectAlbum = null;
-    garments.forEach((g) => {
-      g.el.classList.remove("is-forward", "is-held");
-      g.seated = true;
-      g.x = g.homeX;
-      g.y = g.homeY;
+  function hideCaption() {
+    captionEl.hidden = true;
+    captionEl.innerHTML = "";
+    stage.classList.remove("is-inspecting");
+  }
+
+  function showCaption(opts) {
+    const links = (opts.links || []).map((link) => {
+      if (link.action) {
+        return `<button type="button" class="linkish" data-action="${link.action}">${link.label}</button>`;
+      }
+      return `<a href="${link.href}" target="_blank" rel="noopener">${link.label}</a>`;
+    }).join("");
+    captionEl.innerHTML = `
+      ${opts.eyebrow ? `<p class="eyebrow">${opts.eyebrow}</p>` : ""}
+      <h2>${opts.title}</h2>
+      ${opts.role ? `<p class="role">${opts.role}</p>` : ""}
+      <div>${links}</div>
+    `;
+    captionEl.hidden = false;
+    captionEl.querySelectorAll("[data-action]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (btn.dataset.action === "return-rack") {
+          wardrobe.returnToRack();
+          hideCaption();
+        } else if (btn.dataset.action === "return-crate") {
+          crate.returnLifted();
+          hideCaption();
+        }
+      });
     });
-    if (hangersEl) hangersEl.style.zIndex = "5";
+  }
+
+  function showHint(place, text) {
+    if (hinted[place]) return;
+    hinted[place] = true;
+    hintEl.hidden = false;
+    hintEl.textContent = text;
+    hintEl.classList.remove("is-on");
+    requestAnimationFrame(() => hintEl.classList.add("is-on"));
+    window.setTimeout(() => {
+      hintEl.classList.remove("is-on");
+      window.setTimeout(() => { hintEl.hidden = true; }, 700);
+    }, 2800);
+  }
+
+  function closeMenu() {
+    if (roomMenu.open) roomMenu.close();
+    quietMark.setAttribute("aria-expanded", "false");
+  }
+
+  function closeCollection() {
+    collection.hidden = true;
+  }
+
+  function hideOverlays() {
+    hideCaption();
+    closeCollection();
+    closeMenu();
+    if (wardrobe.inspecting != null) wardrobe.returnToRack();
+    if (crate.lifted) crate.returnLifted();
     stage.style.setProperty("--look-z", "1");
   }
 
@@ -254,7 +295,7 @@
     }, FADE_MS);
   }
 
-  function playShot(src, poster, dir, onEnded) {
+  function playShot(src, poster, dir, onEnded, onProgress) {
     const gen = ++handoffGen;
     const outgoing = pictureVideo();
     if (outgoing) holdFrame(outgoing);
@@ -275,8 +316,14 @@
     prepareVideo(incoming, url, false);
     let faded = false;
     let ended = false;
+    const onTime = () => {
+      if (gen !== handoffGen || !onProgress) return;
+      onProgress(incoming);
+    };
+    incoming.addEventListener("timeupdate", onTime);
     const finish = () => {
       if (gen !== handoffGen || !faded || !ended) return;
+      incoming.removeEventListener("timeupdate", onTime);
       incoming.pause();
       holdFrame(incoming);
       if (onEnded) onEnded();
@@ -357,18 +404,11 @@
 
   function clearLayer() {
     layer.innerHTML = "";
-    garments = [];
-    sleeves = [];
-    held = null;
-    foreEl.hidden = true;
-    foreEl.style.zIndex = "5";
-    foreEl.removeAttribute("src");
-    shadeEl.hidden = true;
-    hangersEl.hidden = true;
-    shadeEl.removeAttribute("src");
-    hangersEl.removeAttribute("src");
-    compositeEl.hidden = true;
-    plateImage = null;
+    crate.unmount();
+    wardrobe.unmount();
+    wardrobeMounted = false;
+    wardrobePrerender.hidden = true;
+    wardrobePrerender.style.opacity = "0";
   }
 
   function loadImage(src) {
@@ -384,102 +424,6 @@
     return pending;
   }
 
-  function sizeComposite() {
-    const w = Math.max(1, picture.clientWidth);
-    const h = Math.max(1, picture.clientHeight);
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (compositeEl.width !== Math.round(w * dpr) || compositeEl.height !== Math.round(h * dpr)) {
-      compositeEl.width = Math.round(w * dpr);
-      compositeEl.height = Math.round(h * dpr);
-    }
-    compositeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return { w, h };
-  }
-
-  function polyPath(points, w, h) {
-    compositeCtx.beginPath();
-    points.forEach((p, i) => {
-      const x = p[0] * w;
-      const y = p[1] * h;
-      if (i === 0) compositeCtx.moveTo(x, y);
-      else compositeCtx.lineTo(x, y);
-    });
-    compositeCtx.closePath();
-  }
-
-  function pictureSource() {
-    const live = pictureVideo();
-    if (live) return live;
-    if (plateImage) return plateImage;
-    if (plateEl.naturalWidth) return plateEl;
-    return null;
-  }
-
-  function drawPlateClip(points, w, h) {
-    const src = pictureSource();
-    if (!src || !points) return;
-    compositeCtx.save();
-    polyPath(points, w, h);
-    compositeCtx.clip();
-    compositeCtx.drawImage(src, 0, 0, w, h);
-    compositeCtx.restore();
-  }
-
-  function drawTriangle(img, s0, s1, s2, d0, d1, d2) {
-    compositeCtx.save();
-    compositeCtx.beginPath();
-    compositeCtx.moveTo(d0[0], d0[1]);
-    compositeCtx.lineTo(d1[0], d1[1]);
-    compositeCtx.lineTo(d2[0], d2[1]);
-    compositeCtx.closePath();
-    compositeCtx.clip();
-    const denom = s0[0] * (s1[1] - s2[1]) + s1[0] * (s2[1] - s0[1]) + s2[0] * (s0[1] - s1[1]);
-    if (Math.abs(denom) < 1e-6) {
-      compositeCtx.restore();
-      return;
-    }
-    const m11 = (d0[0] * (s1[1] - s2[1]) + d1[0] * (s2[1] - s0[1]) + d2[0] * (s0[1] - s1[1])) / denom;
-    const m12 = (d0[1] * (s1[1] - s2[1]) + d1[1] * (s2[1] - s0[1]) + d2[1] * (s0[1] - s1[1])) / denom;
-    const m21 = (d0[0] * (s2[0] - s1[0]) + d1[0] * (s0[0] - s2[0]) + d2[0] * (s1[0] - s0[0])) / denom;
-    const m22 = (d0[1] * (s2[0] - s1[0]) + d1[1] * (s0[0] - s2[0]) + d2[1] * (s1[0] - s0[0])) / denom;
-    const dx = (d0[0] * (s1[0] * s2[1] - s2[0] * s1[1]) + d1[0] * (s2[0] * s0[1] - s0[0] * s2[1]) + d2[0] * (s0[0] * s1[1] - s1[0] * s0[1])) / denom;
-    const dy = (d0[1] * (s1[0] * s2[1] - s2[0] * s1[1]) + d1[1] * (s2[0] * s0[1] - s0[0] * s2[1]) + d2[1] * (s0[0] * s1[1] - s1[0] * s0[1])) / denom;
-    compositeCtx.transform(m11, m12, m21, m22, dx, dy);
-    compositeCtx.drawImage(img, 0, 0);
-    compositeCtx.restore();
-  }
-
-  function drawImageQuad(img, quad, w, h) {
-    if (!img) return;
-    const dst = quad.map(([x, y]) => [x * w, y * h]);
-    const steps = 10;
-    const iw = img.naturalWidth || img.width;
-    const ih = img.naturalHeight || img.height;
-    const bilerp = (u, v) => {
-      const top = [dst[0][0] + (dst[1][0] - dst[0][0]) * u, dst[0][1] + (dst[1][1] - dst[0][1]) * u];
-      const bot = [dst[3][0] + (dst[2][0] - dst[3][0]) * u, dst[3][1] + (dst[2][1] - dst[3][1]) * u];
-      return [top[0] + (bot[0] - top[0]) * v, top[1] + (bot[1] - top[1]) * v];
-    };
-    for (let y = 0; y < steps; y++) {
-      for (let x = 0; x < steps; x++) {
-        const u0 = x / steps;
-        const v0 = y / steps;
-        const u1 = (x + 1) / steps;
-        const v1 = (y + 1) / steps;
-        const s00 = [u0 * iw, v0 * ih];
-        const s10 = [u1 * iw, v0 * ih];
-        const s01 = [u0 * iw, v1 * ih];
-        const s11 = [u1 * iw, v1 * ih];
-        drawTriangle(img, s00, s10, s01, bilerp(u0, v0), bilerp(u1, v0), bilerp(u0, v1));
-        drawTriangle(img, s10, s11, s01, bilerp(u1, v0), bilerp(u1, v1), bilerp(u0, v1));
-      }
-    }
-  }
-
-  function merchFile(item) {
-    return "../" + item.image;
-  }
-
   function hangingFile(item) {
     const names = {
       "excelsior-tee": "premium-limited-edition-excelsior-t-shirt",
@@ -490,229 +434,58 @@
     return "assets/cinematic/merch-hanging/" + (names[item.id] || item.id) + ".webp";
   }
 
-  function measureHook(img) {
-    const c = document.createElement("canvas");
-    c.width = img.naturalWidth || img.width;
-    c.height = img.naturalHeight || img.height;
-    const ctx = c.getContext("2d");
-    ctx.drawImage(img, 0, 0);
-    const data = ctx.getImageData(0, 0, c.width, c.height).data;
-    for (let y = 0; y < c.height; y++) {
-      for (let x = 0; x < c.width; x++) {
-        if (data[(y * c.width + x) * 4 + 3] > 28) return y / c.height;
+  function merchItems() {
+    return DATA.merch.filter((item) => item.category !== "Headwear").slice(0, 12);
+  }
+
+  function albumItems() {
+    return DATA.discography.filter((a) => a.cover.indexOf("assets/albums/") === 0);
+  }
+
+  function rackSpec(interior) {
+    const rack = interior.rack || {};
+    return rack[formatKey] || rack.desktop;
+  }
+
+  function addSignage() {
+    const signs = [
+      {
+        id: "boutique",
+        x: 0.226, y: 0.318, w: 0.128, rot: -1.4,
+        fascia: "BSF Boutique",
+        blade: "BSF",
+        window: "Apparel"
+      },
+      {
+        id: "records",
+        x: 0.456, y: 0.330, w: 0.140, rot: 0.2,
+        fascia: "Record Store",
+        blade: "VINYL",
+        window: "Montana"
+      },
+      {
+        id: "club",
+        x: 0.654, y: 0.352, w: 0.116, rot: 1.0,
+        fascia: "Social Club",
+        blade: "BSF",
+        window: "Lounge"
       }
-    }
-    return 0.06;
-  }
-
-  function railYAt(rack, x) {
-    const pts = rack.rail || [[rack.x0, rack.y0], [rack.x1, rack.y1]];
-    if (x <= pts[0][0]) return pts[0][1];
-    if (x >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
-    for (let i = 0; i < pts.length - 1; i++) {
-      if (x >= pts[i][0] && x <= pts[i + 1][0]) {
-        const t = (x - pts[i][0]) / Math.max(1e-6, pts[i + 1][0] - pts[i][0]);
-        return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t;
-      }
-    }
-    return pts[pts.length - 1][1];
-  }
-
-  function railBand(rack) {
-    const pts = rack.rail || [];
-    if (pts.length < 2) return rack.hangers;
-    const top = pts.map(([x, y]) => [x, y - 0.008]);
-    const bot = pts.map(([x, y]) => [x, y + 0.007]).reverse();
-    return top.concat(bot);
-  }
-
-  function drawLitGarment(img, dw, dh, forward) {
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(dw));
-    canvas.height = Math.max(1, Math.round(dh));
-    const ctx = canvas.getContext("2d");
-    ctx.filter = forward
-      ? "brightness(0.52) saturate(0.74) contrast(1.05) sepia(0.16) blur(0.25px)"
-      : "brightness(0.48) saturate(0.72) contrast(1.06) sepia(0.18) blur(0.3px)";
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    ctx.filter = "none";
-    ctx.globalCompositeOperation = "source-atop";
-    const light = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-    light.addColorStop(0, "rgba(18, 12, 8, 0.28)");
-    light.addColorStop(0.45, "rgba(42, 28, 16, 0.08)");
-    light.addColorStop(1, "rgba(78, 52, 28, 0.16)");
-    ctx.fillStyle = light;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    return canvas;
-  }
-
-  function rackOverlay(item) {
-    return "assets/cinematic/rack/" + formatKey + "/" + item.id + ".png";
-  }
-
-  function cacheQuad(img, quad, w, h) {
-    if (!img || !quad) return null;
-    const canvas = document.createElement("canvas");
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.max(1, Math.round(w * dpr));
-    canvas.height = Math.max(1, Math.round(h * dpr));
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawImageQuadOn(ctx, img, quad, w, h);
-    return canvas;
-  }
-
-  function drawImageQuadOn(ctx, img, quad, w, h) {
-    const dst = quad.map(([x, y]) => [x * w, y * h]);
-    const steps = 8;
-    const iw = img.naturalWidth || img.width;
-    const ih = img.naturalHeight || img.height;
-    const bilerp = (u, v) => {
-      const top = [dst[0][0] + (dst[1][0] - dst[0][0]) * u, dst[0][1] + (dst[1][1] - dst[0][1]) * u];
-      const bot = [dst[3][0] + (dst[2][0] - dst[3][0]) * u, dst[3][1] + (dst[2][1] - dst[3][1]) * u];
-      return [top[0] + (bot[0] - top[0]) * v, top[1] + (bot[1] - top[1]) * v];
-    };
-    const tri = (s0, s1, s2, d0, d1, d2) => {
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(d0[0], d0[1]);
-      ctx.lineTo(d1[0], d1[1]);
-      ctx.lineTo(d2[0], d2[1]);
-      ctx.closePath();
-      ctx.clip();
-      const denom = s0[0] * (s1[1] - s2[1]) + s1[0] * (s2[1] - s0[1]) + s2[0] * (s0[1] - s1[1]);
-      if (Math.abs(denom) < 1e-6) {
-        ctx.restore();
-        return;
-      }
-      const m11 = (d0[0] * (s1[1] - s2[1]) + d1[0] * (s2[1] - s0[1]) + d2[0] * (s0[1] - s1[1])) / denom;
-      const m12 = (d0[1] * (s1[1] - s2[1]) + d1[1] * (s2[1] - s0[1]) + d2[1] * (s0[1] - s1[1])) / denom;
-      const m21 = (d0[0] * (s2[0] - s1[0]) + d1[0] * (s0[0] - s2[0]) + d2[0] * (s1[0] - s0[0])) / denom;
-      const m22 = (d0[1] * (s2[0] - s1[0]) + d1[1] * (s0[0] - s2[0]) + d2[1] * (s1[0] - s0[0])) / denom;
-      const dx = (d0[0] * (s1[0] * s2[1] - s2[0] * s1[1]) + d1[0] * (s2[0] * s0[1] - s0[0] * s2[1]) + d2[0] * (s0[0] * s1[1] - s1[0] * s0[1])) / denom;
-      const dy = (d0[1] * (s1[0] * s2[1] - s2[0] * s1[1]) + d1[1] * (s2[0] * s0[1] - s0[0] * s2[1]) + d2[1] * (s0[0] * s1[1] - s1[0] * s0[1])) / denom;
-      ctx.transform(m11, m12, m21, m22, dx, dy);
-      ctx.drawImage(img, 0, 0);
-      ctx.restore();
-    };
-    for (let y = 0; y < steps; y++) {
-      for (let x = 0; x < steps; x++) {
-        const u0 = x / steps;
-        const v0 = y / steps;
-        const u1 = (x + 1) / steps;
-        const v1 = (y + 1) / steps;
-        tri([u0 * iw, v0 * ih], [u1 * iw, v0 * ih], [u0 * iw, v1 * ih], bilerp(u0, v0), bilerp(u1, v0), bilerp(u0, v1));
-        tri([u1 * iw, v0 * ih], [u1 * iw, v1 * ih], [u0 * iw, v1 * ih], bilerp(u1, v0), bilerp(u1, v1), bilerp(u0, v1));
-      }
-    }
-  }
-
-  function renderComposite() {
-    if (scene !== "boutique" && scene !== "records") return;
-    const { w, h } = sizeComposite();
-    compositeCtx.clearRect(0, 0, w, h);
-
-    if (scene === "boutique") {
-      const rack = rackSpec(manifest.interiors.boutique);
-      const isFree = (g) => (held && held.g === g) || g.el.classList.contains("is-forward") || !g.seated;
-      const drawOne = (g) => {
-        const img = g.image;
-        if (!img) return;
-        const forward = g.el.classList.contains("is-forward") || (held && held.g === g);
-        const pull = Math.max(0, Math.min(1, (g.y - g.homeY) / Math.max(40, h * 0.12)));
-        const hang = rack.hang || { drop: 0.56 };
-        const seatedH = h * hang.drop;
-        const forwardH = Math.min(h * (isMobile() ? 0.58 : 0.70), seatedH * 1.32);
-        const dh = seatedH + (forwardH - seatedH) * (forward ? 1 : pull);
-        const dw = dh * ((img.naturalWidth || img.width) / Math.max(1, img.naturalHeight || img.height));
-        const cx = (forward || !g.seated ? g.x + g.drawW / 2 : g.homeX + g.hangW / 2);
-        const rail = railYAt(rack, cx / w) * h;
-        const hook = (g.hook || 0.06) * dh;
-        const dy = rail - hook + (forward ? h * 0.012 : 0);
-        compositeCtx.save();
-        compositeCtx.translate(cx, rail);
-        compositeCtx.rotate((g.rot || 0) * Math.PI / 180);
-        compositeCtx.shadowColor = forward ? "rgba(0,0,0,0.55)" : "rgba(0,0,0,0.30)";
-        compositeCtx.shadowBlur = forward ? 32 : 14;
-        compositeCtx.shadowOffsetY = forward ? 18 : 8;
-        compositeCtx.filter = forward
-          ? "brightness(0.72) sepia(0.12) saturate(0.88) contrast(1.04)"
-          : "brightness(0.70) sepia(0.14) saturate(0.84) contrast(1.02)";
-        compositeCtx.drawImage(img, -dw / 2, dy - rail, dw, dh);
-        compositeCtx.restore();
-        g.drawW = dw;
-        g.drawH = dh;
-        g.hangW = dw;
-      };
-      garments.forEach((g) => {
-        if (!isFree(g)) drawOne(g);
-      });
-      if (rack.base) drawPlateClip(rack.base, w, h);
-      drawPlateClip(railBand(rack), w, h);
-      garments.forEach((g) => {
-        if (isFree(g)) drawOne(g);
-      });
-      drawPlateClip(railBand(rack), w, h);
-    }
-
-    if (scene === "records") {
-      const interior = manifest.interiors.records;
-      sleeves.forEach((s) => {
-        if (!s.image) return;
-        const free = (held && held.s === s) || inspectAlbum === s || !s.seated;
-        if (!free) {
-          if (!s.cache || s.cacheW !== w || s.cacheH !== h) {
-            s.cache = cacheQuad(s.image, s.quad, w, h);
-            s.cacheW = w;
-            s.cacheH = h;
-          }
-          if (s.cache) {
-            compositeCtx.save();
-            compositeCtx.filter = "brightness(0.36) saturate(0.70) sepia(0.18)";
-            compositeCtx.drawImage(s.cache, 0, 0, w, h);
-            compositeCtx.restore();
-          }
-        } else {
-          compositeCtx.save();
-          compositeCtx.beginPath();
-          s.quad.forEach((p, i) => {
-            const x = p[0] * w;
-            const y = p[1] * h;
-            if (i === 0) compositeCtx.moveTo(x, y);
-            else compositeCtx.lineTo(x, y);
-          });
-          compositeCtx.closePath();
-          compositeCtx.fillStyle = "rgba(10, 7, 5, 0.9)";
-          compositeCtx.fill();
-          compositeCtx.restore();
-        }
-      });
-      const lip = interior.crateLip && (interior.crateLip[formatKey] || interior.crateLip.desktop);
-      if (lip && !inspectAlbum) drawPlateClip(lip, w, h);
-      sleeves.forEach((s) => {
-        if (!s.image) return;
-        const free = (held && held.s === s) || inspectAlbum === s || !s.seated;
-        if (!free) return;
-        const inspecting = inspectAlbum === s;
-        const pullT = Math.min(1, (s.pulled || 0) / 160);
-        const tilt = inspecting ? 0.02 : 0.045 + pullT * 0.03;
-        compositeCtx.save();
-        compositeCtx.filter = inspecting
-          ? "brightness(0.44) saturate(0.74) contrast(1.04) sepia(0.18)"
-          : "brightness(0.34) saturate(0.70) contrast(1.05) sepia(0.2)";
-        compositeCtx.shadowColor = "rgba(0,0,0,0.72)";
-        compositeCtx.shadowBlur = inspecting ? 22 : 16;
-        compositeCtx.shadowOffsetY = inspecting ? 14 : 10;
-        const quad = [
-          [(s.x + s.sw * tilt) / w, s.y / h],
-          [(s.x + s.sw) / w, (s.y + s.sh * 0.03) / h],
-          [(s.x + s.sw * (1 - tilt * 0.7)) / w, (s.y + s.sh) / h],
-          [s.x / w, (s.y + s.sh * 0.97) / h]
-        ];
-        drawImageQuad(s.image, quad, w, h);
-        compositeCtx.restore();
-      });
-    }
+    ];
+    signs.forEach((sign) => {
+      const el = document.createElement("div");
+      el.className = "storefront-sign";
+      el.dataset.shop = sign.id;
+      el.style.left = sign.x * 100 + "%";
+      el.style.top = sign.y * 100 + "%";
+      el.style.width = sign.w * 100 + "%";
+      el.style.transform = "perspective(700px) rotateY(" + sign.rot + "deg)";
+      el.innerHTML = `
+        <span class="fascia">${sign.fascia}</span>
+        <span class="blade">${sign.blade}</span>
+        <span class="window-letter">${sign.window}</span>
+      `;
+      layer.appendChild(el);
+    });
   }
 
   function enterStreet(fromSettle) {
@@ -746,6 +519,7 @@
       btn.style.height = d.h * 100 + "%";
       layer.appendChild(btn);
     });
+    addSignage();
     preload(asset(manifest.transitions.boutique.clip));
     preload(asset(manifest.transitions.records.clip));
     preload(asset(manifest.transitions.club.clip));
@@ -753,6 +527,7 @@
     preload(asset(manifest.transitions.records.exitClip));
     preload(asset(manifest.transitions.club.exitClip));
     setAmbience("street");
+    showHint("street", "Drag to look. Step toward a door.");
     if (fromSettle) stage.classList.add("is-settled");
   }
 
@@ -760,9 +535,6 @@
     if (scene !== "boutique" && scene !== "records" && scene !== "club") return;
     const place = scene;
     hideOverlays();
-    quietPanel.hidden = true;
-    quietMark.setAttribute("aria-expanded", "false");
-    stage.classList.remove("menu-open");
     const wide = isMobile() && manifest.street.wideOnMobile;
     preload(asset(manifest.street.loop, sceneDir(wide)));
     if (place === "club" && clubCorner === "side") {
@@ -782,9 +554,7 @@
   }
 
   function goPlace(place) {
-    quietPanel.hidden = true;
-    quietMark.setAttribute("aria-expanded", "false");
-    stage.classList.remove("menu-open");
+    closeMenu();
     if (!place || scene === "opening" || scene === "transition" || scene === "boot") return;
     if (place === "street") {
       if (scene === "street") return;
@@ -801,6 +571,34 @@
     }
   }
 
+  function prepareBoutiqueRack(interior) {
+    const rack = rackSpec(interior);
+    if (!wardrobeMounted) {
+      wardrobe.mount(wardrobeCanvas, wardrobeInspect, { marker: hookMarker, mobile: isMobile() });
+      wardrobeMounted = true;
+    }
+    wardrobe.setRail(rack.rail);
+    wardrobe.resize();
+    const items = merchItems();
+    return Promise.all(items.map((item) => loadImage(hangingFile(item)).then((image) => ({ item, image })))).then((loaded) => {
+      wardrobe.load(loaded.filter((g) => g.image));
+      wardrobe.opacity = 0;
+      wardrobe.opacityTarget = 0;
+      wardrobe.prerender(wardrobePrerender);
+    });
+  }
+
+  function fadeRackIn() {
+    wardrobe.fadeTo(1);
+    wardrobeCanvas.classList.add("is-ready");
+    wardrobePrerender.style.transition = "opacity 0.55s ease";
+    wardrobePrerender.style.opacity = "1";
+    window.setTimeout(() => {
+      wardrobePrerender.style.opacity = "0";
+      window.setTimeout(() => { wardrobePrerender.hidden = true; }, 560);
+    }, 280);
+  }
+
   function walkInto(place) {
     if (scene !== "street") return;
     setScene("transition");
@@ -813,13 +611,26 @@
     const interior = manifest.interiors[place];
     const wide = isMobile() && interior.wideOnMobile;
     preload(asset(interior.loop, sceneDir(wide)));
-    playShot(tr.clip, tr.poster, formatDir, () => enterInterior(place));
+    pendingPlace = place;
+    let rackPrepared = false;
+    if (place === "boutique") {
+      prepareBoutiqueRack(interior).then(() => { rackPrepared = true; });
+    }
+    playShot(tr.clip, tr.poster, formatDir, () => enterInterior(place), (video) => {
+      if (place !== "boutique" || !video.duration) return;
+      const remain = video.duration - video.currentTime;
+      if (remain < 0.7 && rackPrepared) fadeRackIn();
+    });
   }
 
   function enterInterior(place) {
     hideOverlays();
     showTitles("", "");
-    clearLayer();
+    const keepRack = place === "boutique" && wardrobeMounted && wardrobe.items.length;
+    if (!keepRack) clearLayer();
+    else {
+      [...layer.querySelectorAll(".doorway, .storefront-sign, .seat")].forEach((el) => el.remove());
+    }
     look.tx = look.ty = look.x = look.y = 0;
     const interior = manifest.interiors[place];
     const wide = isMobile() && interior.wideOnMobile;
@@ -834,203 +645,94 @@
     showPlate(interior.plate, interior.loop, dir);
     if (place === "boutique") {
       setScene("boutique");
-      buildRack(interior, dir);
+      const start = keepRack ? Promise.resolve() : prepareBoutiqueRack(interior);
+      start.then(() => {
+        wardrobe.resize();
+        fadeRackIn();
+        fillCollection();
+      });
+      showHint("boutique", "Slide to rearrange. Pull to inspect.");
       setAmbience("room");
     } else if (place === "records") {
       setScene("records");
       buildCrate(interior, dir);
+      showHint("records", "Lift a sleeve. Drag to browse.");
       setAmbience("room");
     } else {
       setScene("club");
       clubCorner = "head";
       buildClub(interior);
+      showHint("club", "Approach a seat.");
       setAmbience("club");
       const side = interior.side;
       if (side) {
         preload(asset(side.turnToSide.clip));
-        preload(asset(side.loop, isMobile() ? formatDir : formatDir));
+        preload(asset(side.loop, formatDir));
       }
     }
     const exit = manifest.transitions[place];
     if (exit && exit.exitClip) preload(asset(exit.exitClip));
   }
 
-  function rackSpec(interior) {
-    const rack = interior.rack || {};
-    return rack[formatKey] || rack.desktop;
-  }
-
-  function lightGarment(item) {
-    return /champ|pyrex|racing|thank-god|excelsior-t/.test(item.image);
-  }
-
-  function darkGarment(item) {
-    return /carnicero-hoodie\.png|carnicero-tee-black|tilted-pyrex|halloween/.test(item.image);
-  }
-
-  function buildRack(interior, dir) {
-    const rack = rackSpec(interior);
-    compositeEl.hidden = false;
-    slideGarment = null;
-    loadImage(asset(interior.plate, dir)).then((img) => {
-      plateImage = img;
-    });
-    const slide = interior.slide;
-    if (slide) {
-      preload(asset(slide.clip));
-      preload(asset(slide.poster));
-    }
-    const items = DATA.merch.filter((item) => item.category !== "Headwear").slice(0, 12);
-    items.forEach((item, i) => {
-      const el = document.createElement("div");
-      el.className = "garment";
-      el.dataset.index = String(i);
-      el.setAttribute("aria-label", item.title);
-      layer.appendChild(el);
-      const g = {
-        el,
-        item,
-        i,
-        image: null,
-        hook: 0.06,
-        slot: null,
-        x: 0,
-        y: 0,
-        homeX: 0,
-        homeY: 0,
-        drawW: 120,
-        drawH: 220,
-        hangW: 120,
-        rot: 0,
-        spin: 0,
-        seated: true,
-        slid: false
-      };
-      loadImage(hangingFile(item)).then((loaded) => {
-        if (!loaded) return;
-        g.image = loaded;
-        g.hook = measureHook(loaded);
-        layoutRack(rackSpec(interior), false);
+  function fillCollection() {
+    collectionGrid.innerHTML = "";
+    wardrobe.items.forEach((g, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.innerHTML = `<img src="${hangingFile(g.item)}" alt="" /><span>${g.item.title}</span>`;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeCollection();
+        inspectGarment(i);
       });
-      garments.push(g);
-    });
-    layoutRack(rack, true);
-  }
-
-  function layoutRack(rack, snap) {
-    const W = layer.clientWidth;
-    const H = layer.clientHeight;
-    const hang = rack.hang || { x0: rack.x0, x1: rack.x1, drop: 0.56 };
-    const n = Math.max(1, garments.length);
-    garments.forEach((g, i) => {
-      const t = n === 1 ? 0.5 : i / (n - 1);
-      const cx = (hang.x0 + (hang.x1 - hang.x0) * t) * W;
-      const dh = H * hang.drop;
-      const aspect = g.image
-        ? (g.image.naturalWidth || g.image.width) / Math.max(1, g.image.naturalHeight || g.image.height)
-        : 0.78;
-      const dw = dh * aspect;
-      const rail = railYAt(rack, cx / W) * H;
-      const homeY = rail - (g.hook || 0.06) * dh;
-      g.hangW = dw;
-      g.drawW = dw;
-      g.drawH = dh;
-      g.homeX = cx - dw / 2;
-      g.homeY = homeY;
-      g.el.style.width = Math.max(36, dw * 0.42) + "px";
-      g.el.style.height = dh + "px";
-      g.el.style.zIndex = String(10 + i);
-      const hitX = cx - Math.max(36, dw * 0.42) / 2;
-      g.el.style.transform = `translate3d(${hitX.toFixed(1)}px, ${homeY.toFixed(1)}px, 0)`;
-      if (snap || g.seated) {
-        g.x = g.homeX;
-        g.y = g.homeY;
-        g.seated = true;
-      }
+      collectionGrid.appendChild(btn);
     });
   }
 
-  function solveHomography(src, dst) {
-    const a = [];
-    for (let i = 0; i < 4; i++) {
-      const [x, y] = src[i];
-      const [u, v] = dst[i];
-      a.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u]);
-      a.push([0, 0, 0, x, y, 1, -v * x, -v * y, v]);
-    }
-    for (let col = 0; col < 8; col++) {
-      let pivot = col;
-      for (let row = col + 1; row < 8; row++) {
-        if (Math.abs(a[row][col]) > Math.abs(a[pivot][col])) pivot = row;
-      }
-      const tmp = a[col];
-      a[col] = a[pivot];
-      a[pivot] = tmp;
-      const div = a[col][col] || 1e-8;
-      for (let k = col; k < 9; k++) a[col][k] /= div;
-      for (let row = 0; row < 8; row++) {
-        if (row === col) continue;
-        const f = a[row][col];
-        for (let k = col; k < 9; k++) a[row][k] -= f * a[col][k];
-      }
-    }
-    return [a[0][8], a[1][8], a[2][8], a[3][8], a[4][8], a[5][8], a[6][8], a[7][8], 1];
-  }
-
-  function quadTransform(quad, baseW, baseH) {
-    const dst = quad.map(([x, y]) => [x * layer.clientWidth, y * layer.clientHeight]);
-    const src = [[0, 0], [baseW, 0], [baseW, baseH], [0, baseH]];
-    const h = solveHomography(src, dst);
-    return `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,${h[8]})`;
+  function inspectGarment(index) {
+    const g = wardrobe.items[index];
+    if (!g) return;
+    wardrobe.inspect(index);
+    stage.classList.add("is-inspecting");
+    hintEl.classList.remove("is-on");
+    hintEl.hidden = true;
+    showCaption({
+      eyebrow: g.item.collection,
+      title: g.item.title,
+      role: g.item.inStock ? "On the rack" : "Vaulted",
+      links: [
+        { label: "Shop", href: g.item.shopifyUrl },
+        { label: "Return to rack", action: "return-rack" }
+      ]
+    });
   }
 
   function buildCrate(interior, dir) {
-    compositeEl.hidden = false;
-    loadImage(asset(interior.plate, dir)).then((img) => {
-      plateImage = img;
-    });
     const slots = (interior.slots && (interior.slots[formatKey] || interior.slots.desktop)) || [];
-    const albums = DATA.discography.filter((a) => a.cover.indexOf("assets/albums/") === 0);
-    albums.slice(0, slots.length).forEach((album, i) => {
-      const slot = slots[i];
-      const el = document.createElement("div");
-      el.className = "sleeve";
-      el.dataset.index = String(i);
-      el.innerHTML = `<img src="${album.cover}" alt="${album.title}" />`;
-      layer.appendChild(el);
-      const xs = slot.quad.map((p) => p[0]);
-      const ys = slot.quad.map((p) => p[1]);
-      const homeX = Math.min(...xs) * layer.clientWidth;
-      const homeY = Math.min(...ys) * layer.clientHeight;
-      const sw = (Math.max(...xs) - Math.min(...xs)) * layer.clientWidth;
-      const sh = (Math.max(...ys) - Math.min(...ys)) * layer.clientHeight;
-      const sleeve = {
-        el,
-        album,
-        i,
-        image: null,
-        quad: slot.quad,
-        x: homeX,
-        y: homeY,
-        homeX,
-        homeY,
-        rot: 0,
-        homeRot: 0,
-        yaw: 0,
-        pulled: 0,
-        sw: Math.max(120, sw),
-        sh: Math.max(120, sh),
-        seated: true
-      };
-      loadImage(album.cover).then((img) => {
-        sleeve.image = img;
-      });
-      sleeves.push(sleeve);
-      el.style.left = homeX + "px";
-      el.style.top = homeY + "px";
-      el.style.width = Math.max(80, sw) + "px";
-      el.style.height = Math.max(80, sh) + "px";
-      el.style.zIndex = String(4 + i);
+    const lip = interior.crateLip && (interior.crateLip[formatKey] || interior.crateLip.desktop);
+    const well = interior.crateWell && (interior.crateWell[formatKey] || interior.crateWell.desktop);
+    crate.mount(layer, {
+      mobile: isMobile(),
+      slots,
+      lip,
+      well,
+      albums: albumItems(),
+      plateSrc: asset(interior.plate, dir)
+    });
+  }
+
+  function inspectRecord(album) {
+    if (!album) return;
+    hintEl.classList.remove("is-on");
+    hintEl.hidden = true;
+    showCaption({
+      eyebrow: album.year + " · " + album.label,
+      title: album.title,
+      role: album.subtitle || "",
+      links: [
+        { label: "Spotify", href: album.spotifyUrl },
+        { label: "Return to crate", action: "return-crate" }
+      ]
     });
   }
 
@@ -1071,21 +773,15 @@
 
   function openPresence(person) {
     if (!person) return;
-    inspectEl.hidden = true;
-    presenceEl.hidden = false;
     const links = [];
-    if (person.instagramUrl) {
-      links.push(`<a href="${person.instagramUrl}" target="_blank" rel="noopener">Instagram</a>`);
-    }
-    if (person.spotifyUrl) {
-      links.push(`<a href="${person.spotifyUrl}" target="_blank" rel="noopener">Spotify</a>`);
-    }
-    presenceEl.innerHTML = `
-      <p class="meta">${person.hometown || ""}</p>
-      <h2>${person.name}</h2>
-      <p>${person.role || ""}</p>
-      <div>${links.join("")}</div>
-    `;
+    if (person.spotifyUrl) links.push({ label: "Spotify", href: person.spotifyUrl });
+    if (person.instagramUrl) links.push({ label: "Instagram", href: person.instagramUrl });
+    showCaption({
+      eyebrow: person.hometown || "Black Soprano Family",
+      title: person.name,
+      role: person.role || "",
+      links
+    });
     layer.querySelectorAll(".seat").forEach((el) => {
       el.classList.toggle("is-active", el.dataset.person === person.id);
     });
@@ -1108,8 +804,7 @@
     look.tx = look.ty = look.x = look.y = 0;
     stage.style.setProperty("--look-z", "1");
     if (corner === "side") {
-      const wide = false;
-      fitPicture(isMobile() ? 9 / 16 : 16 / 9, wide);
+      fitPicture(isMobile() ? 9 / 16 : 16 / 9, false);
       showPlate(interior.side.plate, interior.side.loop, formatDir);
     } else {
       const wide = isMobile() && interior.wideOnMobile;
@@ -1132,7 +827,6 @@
     const side = interior.side;
     if (!side || scene !== "club" || clubCorner === corner) return;
     const shot = corner === "side" ? side.turnToSide : side.turnToHead;
-    const dir = corner === "side" || clubCorner === "side" ? formatDir : sceneDir(isMobile() && interior.wideOnMobile);
     setScene("transition");
     clearLayer();
     hideOverlays();
@@ -1140,37 +834,6 @@
     fitPicture(isMobile() ? 9 / 16 : 16 / 9, false);
     look.tx = look.ty = look.x = look.y = 0;
     playShot(shot.clip, shot.poster, formatDir, () => showClubCorner(corner));
-  }
-
-  function settleGarment(g) {
-    presenceEl.hidden = true;
-    inspectEl.hidden = false;
-    const item = g.item;
-    g.seated = false;
-    g.el.classList.add("is-forward");
-    g.spin = (g.spin || 0) + 1.6;
-    inspectEl.innerHTML = `
-      <h2>${item.title}</h2>
-      <a href="${item.shopifyUrl}" target="_blank" rel="noopener">Shop</a>
-    `;
-  }
-
-  function inspectGarment(g) {
-    settleGarment(g);
-  }
-
-  function inspectRecord(sleeve) {
-    presenceEl.hidden = true;
-    inspectEl.hidden = false;
-    inspectAlbum = sleeve;
-    recordTurn = sleeve.rot;
-    sleeve.el.classList.add("is-pulled");
-    sleeve.el.style.zIndex = "20";
-    const album = sleeve.album;
-    inspectEl.innerHTML = `
-      <h2>${album.title}</h2>
-      <a href="${album.spotifyUrl}" target="_blank" rel="noopener">Spotify</a>
-    `;
   }
 
   function playOpening() {
@@ -1196,10 +859,14 @@
       });
     };
 
-    if (reducedMotion) {
-      showPlate(manifest.street.plate, null, isMobile() ? wideDir : formatDir);
-      showTitles("East Side Buffalo", "Montana Ave");
-      window.setTimeout(() => enterStreet(false), 900);
+    if (reducedMotion || skipBoot) {
+      showPlate(manifest.street.plate, skipBoot ? manifest.street.loop : null, isMobile() ? wideDir : formatDir);
+      if (!skipBoot) {
+        showTitles("East Side Buffalo", "Montana Ave");
+        window.setTimeout(() => enterStreet(false), 900);
+        return;
+      }
+      enterStreet(false);
       return;
     }
     run();
@@ -1236,36 +903,22 @@
     return best;
   }
 
+  function tapSlop(e) {
+    return e.pointerType === "touch" ? 12 : 7;
+  }
+
   function onPointerDown(e) {
     unlockAudio();
-    if (e.target.closest("a, button.room-exit, .room-switch, .quiet-mark, .quiet-panel, .presence, .inspect")) return;
+    if (e.target.closest("a, button, dialog, .collection-drawer, #caption")) {
+      if (!(scene === "street" && e.target.closest(".doorway"))) return;
+    }
     if (scene === "opening") {
       skipOpening();
       return;
     }
     if (scene === "transition" || scene === "boot") return;
 
-    let garmentEl = e.target.closest(".garment");
-    if (scene === "boutique") {
-      const p0 = layerPoint(e);
-      let best = null;
-      let bestDist = Infinity;
-      garments.forEach((g) => {
-        const cx = g.homeX + g.hangW / 2;
-        const cy = g.homeY + g.drawH * 0.42;
-        const dist = Math.hypot(p0.x - cx, (p0.y - cy) * 0.35);
-        const hitW = Math.max(28, g.hangW * 0.38);
-        if (Math.abs(p0.x - cx) <= hitW && p0.y >= g.homeY - 8 && p0.y <= g.homeY + g.drawH && dist < bestDist) {
-          bestDist = dist;
-          best = g.el;
-        }
-      });
-      if (best) garmentEl = best;
-    }
-    const sleeveEl = e.target.closest(".sleeve");
-    const seatEl = e.target.closest(".seat");
-    const doorEl = e.target.closest(".doorway");
-
+    const p = layerPoint(e);
     drag = {
       id: e.pointerId,
       x: e.clientX,
@@ -1275,45 +928,38 @@
       startLookX: look.tx,
       startLookY: look.ty,
       kind: "look",
-      moved: false
+      moved: false,
+      pointerType: e.pointerType || "mouse"
     };
 
-    if (garmentEl && scene === "boutique") {
-      const g = garments[Number(garmentEl.dataset.index)];
-      const p = layerPoint(e);
-      garments.forEach((other) => other.el.classList.remove("is-forward"));
-      g.seated = false;
-      g.x = g.homeX;
-      g.y = g.homeY;
-      held = { type: "garment", g, ox: p.x - g.x, oy: p.y - g.y };
-      g.el.classList.add("is-held");
-      g.el.style.zIndex = "30";
-      hangersEl.style.zIndex = "3";
-      drag.kind = "garment";
-    } else if (sleeveEl && scene === "records") {
-      const s = sleeves[Number(sleeveEl.dataset.index)];
-      const p = layerPoint(e);
-      const box = sleeveEl.getBoundingClientRect();
-      const layerBox = layer.getBoundingClientRect();
-      s.seated = false;
-      s.x = box.left - layerBox.left;
-      s.y = box.top - layerBox.top;
-      s.sw = Math.max(110, box.width);
-      s.sh = Math.max(110, box.height);
-      held = { type: "sleeve", s, ox: p.x - s.x, oy: p.y - s.y };
-      s.el.classList.add("is-held");
-      s.el.style.zIndex = "30";
-      foreEl.style.zIndex = "3";
-      drag.kind = "sleeve";
-    } else if (seatEl && scene === "club") {
-      drag.kind = "seat";
-      drag.person = seatEl.dataset.person;
-    } else if (doorEl && scene === "street") {
-      drag.kind = "door";
-      drag.door = doorEl.dataset.door;
-    } else if (inspectAlbum && e.target.closest(".sleeve")) {
-      drag.kind = "turn";
-      held = { type: "sleeve", s: inspectAlbum };
+    if (scene === "boutique") {
+      const index = wardrobe.pick(p.x, p.y);
+      if (index >= 0) {
+        drag.kind = "garment";
+        drag.garment = index;
+        drag.mode = wardrobe.inspecting === index ? "twist" : "pending";
+        drag.slot0 = wardrobe.items[index].slot;
+      } else if (wardrobe.inspecting != null) {
+        drag.kind = "garment-empty";
+      }
+    } else if (scene === "records") {
+      const slot = crate.hitSlot(p.x, p.y);
+      if (slot >= 0) {
+        drag.kind = "sleeve";
+        drag.slot = slot;
+      }
+    } else if (scene === "club") {
+      const seatEl = e.target.closest(".seat");
+      if (seatEl) {
+        drag.kind = "seat";
+        drag.person = seatEl.dataset.person;
+      }
+    } else if (scene === "street") {
+      const doorEl = e.target.closest(".doorway");
+      if (doorEl) {
+        drag.kind = "door";
+        drag.door = doorEl.dataset.door;
+      }
     }
 
     stage.classList.add("is-dragging");
@@ -1330,37 +976,52 @@
     }
 
     if (!drag || e.pointerId !== drag.id) return;
-    const dx = e.clientX - drag.lx;
-    const dy = e.clientY - drag.ly;
-    drag.lx = e.clientX;
-    drag.ly = e.clientY;
-    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    const adx = Math.abs(dx);
+    const ady = Math.abs(dy);
+    if (Math.hypot(dx, dy) > 8) drag.moved = true;
 
-    if (drag.kind === "garment" && held && held.type === "garment") {
-      const g = held.g;
-      const p = layerPoint(e);
-      g.x = p.x - held.ox;
-      g.y = p.y - held.oy;
-      g.vx = dx;
-      g.vy = dy;
-      g.rot = Math.max(-10, Math.min(10, dx * 0.28));
+    if (drag.kind === "garment") {
+      if (drag.mode === "twist") {
+        wardrobe.twistBy(e.clientX - drag.lx);
+        drag.lx = e.clientX;
+        if (dy < -28) drag.mode = "return";
+        return;
+      }
+      if (drag.mode === "pending") {
+        if (adx >= 15 && adx > ady * 1.2) {
+          drag.mode = "slide";
+          wardrobe.beginSlide(drag.garment);
+        } else if (dy >= 16) {
+          drag.mode = "inspect";
+          inspectGarment(drag.garment);
+        }
+      }
+      if (drag.mode === "slide") {
+        const p = layerPoint(e);
+        const rail = wardrobe.rail;
+        const x0 = rail[0] ? rail[0][0] : 0.12;
+        const x1 = rail[rail.length - 1] ? rail[rail.length - 1][0] : 0.63;
+        const t = (p.x / layer.clientWidth - x0) / Math.max(0.05, x1 - x0);
+        wardrobe.slideTo(drag.garment, t);
+        return;
+      }
+      if (drag.mode === "inspect" || drag.mode === "return") {
+        if (wardrobe.inspecting != null) wardrobe.twistBy(e.clientX - drag.lx);
+        drag.lx = e.clientX;
+        return;
+      }
       return;
     }
 
-    if (drag.kind === "sleeve" && held && held.type === "sleeve") {
-      const s = held.s;
-      const p = layerPoint(e);
-      s.seated = false;
-      s.x = p.x - held.ox;
-      s.y = p.y - held.oy;
-      s.pulled = Math.max(0, s.homeY - s.y);
-      s.rot = (e.clientX - drag.x) * 0.08;
-      return;
-    }
-
-    if (drag.kind === "turn" && inspectAlbum) {
-      recordTurn += dx * 0.45;
-      inspectAlbum.rot = recordTurn;
+    if (drag.kind === "sleeve") {
+      if (adx > 36 && adx > ady) {
+        drag.mode = "browse";
+      } else if (dy < -8) {
+        drag.mode = "lift";
+        crate.setLiftProgress(drag.slot, Math.min(1, (-dy) / 120));
+      }
       return;
     }
 
@@ -1375,33 +1036,43 @@
     if (!drag || e.pointerId !== drag.id) return;
     const totalX = e.clientX - drag.x;
     const totalY = e.clientY - drag.y;
+    const dist = Math.hypot(totalX, totalY);
     stage.classList.remove("is-dragging");
 
-    if (drag.kind === "garment" && held && held.type === "garment") {
-      const g = held.g;
-      g.el.classList.remove("is-held");
-      const pulled = g.y - g.homeY;
-      if (pulled > 48 || !drag.moved) inspectGarment(g);
-      else {
-        hideOverlays();
-        g.seated = true;
-        hangersEl.style.zIndex = "5";
+    if (drag.kind === "garment") {
+      if (drag.mode === "slide") {
+        wardrobe.endSlide(drag.garment);
+      } else if (drag.mode === "pending" && dist < tapSlop(e)) {
+        inspectGarment(drag.garment);
+      } else if (drag.mode === "inspect" || drag.mode === "twist" || drag.mode === "return") {
+        const p = layerPoint(e);
+        const railY = wardrobe.railPoint(wardrobe.items[drag.garment] ? wardrobe.items[drag.garment].slot : 0.5).y * layer.clientHeight;
+        if (p.y < railY + 36 && totalY < -20) {
+          const rail = wardrobe.rail;
+          const x0 = rail[0] ? rail[0][0] : 0.12;
+          const x1 = rail[rail.length - 1] ? rail[rail.length - 1][0] : 0.63;
+          const t = (p.x / layer.clientWidth - x0) / Math.max(0.05, x1 - x0);
+          wardrobe.placeOnHook(t);
+          hideCaption();
+        }
+      } else if (drag.mode === "pending" && totalY >= 16) {
+        inspectGarment(drag.garment);
       }
-      g.rot = 0;
-      held = null;
-    } else if (drag.kind === "sleeve" && held && held.type === "sleeve") {
-      const s = held.s;
-      s.el.classList.remove("is-held");
-      if (s.pulled > 56 || !drag.moved) inspectRecord(s);
-      else {
-        s.x = s.homeX;
-        s.y = s.homeY;
-        s.rot = s.homeRot;
-        s.seated = true;
-        s.el.style.zIndex = String(4 + s.i);
-        foreEl.style.zIndex = "5";
+    } else if (drag.kind === "garment-empty" && dist < tapSlop(e)) {
+      wardrobe.returnToRack();
+      hideCaption();
+    } else if (drag.kind === "sleeve") {
+      if (drag.mode === "browse") {
+        crate.browse(totalX < 0 ? 1 : -1);
+        hideCaption();
+      } else if (drag.mode === "lift" || dist < tapSlop(e) || totalY < -34) {
+        const album = dist < tapSlop(e) || totalY < -34
+          ? crate.lift(drag.slot)
+          : crate.settleLift(drag.slot);
+        if (album) inspectRecord(album);
+        else if (crate.lifted) inspectRecord(crate.lifted.album);
+        else hideCaption();
       }
-      held = null;
     } else if (drag.kind === "seat" && !drag.moved) {
       openPresence(personById(drag.person));
     } else if (scene === "club" && (drag.kind === "look" || drag.kind === "seat") && Math.abs(totalX) > 72 && Math.abs(totalX) > Math.abs(totalY) * 1.15) {
@@ -1420,8 +1091,6 @@
       else if (door && drag.kind === "door" && !drag.moved) walkInto(door.dataset.door);
     } else if ((scene === "boutique" || scene === "records" || scene === "club") && totalY > 100 && Math.abs(totalX) < 90) {
       leaveRoom();
-    } else if ((scene === "boutique" || scene === "records" || scene === "club") && drag.y < 72 && totalY > 56 && Math.abs(totalX) < 120) {
-      leaveRoom();
     } else if (scene === "club" && drag.kind === "look") {
       const near = [...layer.querySelectorAll(".seat.is-near")][0];
       if (near && Math.hypot(totalX, totalY) < 10) openPresence(personById(near.dataset.person));
@@ -1432,69 +1101,18 @@
 
   function tick() {
     applyLook();
-
-    if (scene === "boutique") {
-      const rack = rackSpec(manifest.interiors.boutique);
-      garments.forEach((g) => {
-        if (g.el.classList.contains("is-forward")) {
-          const tx = layer.clientWidth * (isMobile() ? 0.5 : 0.42) - g.drawW / 2;
-          g.x += (tx - g.x) * 0.12;
-          g.y += (g.homeY - g.y) * 0.12;
-        } else if (!(held && held.g === g)) {
-          g.x += (g.homeX - g.x) * 0.16;
-          g.y += (g.homeY - g.y) * 0.16;
-          if (Math.hypot(g.homeX - g.x, g.homeY - g.y) < 2) g.seated = true;
-        }
-        if (!(held && held.g === g)) {
-          g.spin = (g.spin || 0) + (-(g.rot || 0) * 0.08);
-          g.spin *= 0.9;
-          g.rot = (g.rot || 0) + g.spin;
-          if (Math.abs(g.rot) < 0.04 && Math.abs(g.spin) < 0.04) {
-            g.rot = 0;
-            g.spin = 0;
-          }
-        }
-        const free = (held && held.g === g) || g.el.classList.contains("is-forward") || !g.seated;
-        const hitW = Math.max(40, (free ? g.drawW : g.hangW) * (free ? 0.72 : 0.46));
-        const cx = (free ? g.x + g.drawW / 2 : g.homeX + g.hangW / 2);
-        g.el.style.width = hitW + "px";
-        g.el.style.height = g.drawH + "px";
-        g.el.style.transform = `translate3d(${(cx - hitW / 2).toFixed(1)}px, ${(free ? g.y : g.homeY).toFixed(1)}px, 0)`;
-      });
-      if (rack && garments.length) {
-        const hang = rack.hang || { drop: 0.56 };
-        const expectH = layer.clientHeight * hang.drop;
-        if (Math.abs(garments[0].drawH - expectH) > 8 && garments[0].seated) layoutRack(rack, false);
-      }
-      renderComposite();
-    }
-
     if (scene === "records") {
-      sleeves.forEach((s) => {
-        if (inspectAlbum === s) {
-          const targetW = Math.min(layer.clientWidth * 0.34, 320);
-          s.sw += (targetW - s.sw) * 0.12;
-          s.sh = s.sw;
-          const tx = layer.clientWidth * 0.5 - s.sw / 2;
-          const ty = layer.clientHeight * 0.14;
-          s.x += (tx - s.x) * 0.12;
-          s.y += (ty - s.y) * 0.12;
-        } else if (!(held && held.s === s)) {
-          s.x += (s.homeX - s.x) * 0.16;
-          s.y += (s.homeY - s.y) * 0.16;
-          if (Math.hypot(s.homeX - s.x, s.homeY - s.y) < 2) s.seated = true;
-        }
-        const free = (held && held.s === s) || inspectAlbum === s || !s.seated;
-        if (free) {
-          s.el.style.left = s.x + "px";
-          s.el.style.top = s.y + "px";
-          s.el.style.width = s.sw + "px";
-          s.el.style.height = s.sh + "px";
-        }
-      });
-      renderComposite();
+      crate.resize();
+      crate.tick();
     }
-
+    if (scene === "boutique" && wardrobeMounted) {
+      const canvas = wardrobe.canvas;
+      if (canvas && (wardrobe._cssW !== canvas.clientWidth || wardrobe._cssH !== canvas.clientHeight)) {
+        wardrobe._cssW = canvas.clientWidth;
+        wardrobe._cssH = canvas.clientHeight;
+        wardrobe.resize();
+      }
+    }
     requestAnimationFrame(tick);
   }
 
@@ -1541,10 +1159,11 @@
 
   quietMark.addEventListener("click", (e) => {
     e.stopPropagation();
-    const open = quietPanel.hidden;
-    quietPanel.hidden = !open;
-    quietMark.setAttribute("aria-expanded", String(open));
-    stage.classList.toggle("menu-open", open);
+    if (roomMenu.open) closeMenu();
+    else {
+      roomMenu.show();
+      quietMark.setAttribute("aria-expanded", "true");
+    }
   });
 
   roomExit.addEventListener("click", (e) => {
@@ -1552,7 +1171,17 @@
     leaveRoom();
   });
 
-  document.querySelectorAll("[data-place]").forEach((el) => {
+  viewAll.addEventListener("click", (e) => {
+    e.stopPropagation();
+    collection.hidden = false;
+  });
+
+  collectionClose.addEventListener("click", (e) => {
+    e.stopPropagation();
+    closeCollection();
+  });
+
+  roomMenu.querySelectorAll("[data-place]").forEach((el) => {
     el.addEventListener("click", (e) => {
       e.stopPropagation();
       goPlace(el.dataset.place);
@@ -1567,12 +1196,15 @@
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       if (scene === "opening") skipOpening();
-      else if (!quietPanel.hidden) {
-        quietPanel.hidden = true;
-        quietMark.setAttribute("aria-expanded", "false");
-        stage.classList.remove("menu-open");
+      else if (roomMenu.open) closeMenu();
+      else if (!collection.hidden) closeCollection();
+      else if (wardrobe.inspecting != null) {
+        wardrobe.returnToRack();
+        hideCaption();
+      } else if (crate.lifted) {
+        crate.returnLifted();
+        hideCaption();
       } else if (scene === "boutique" || scene === "records" || scene === "club") leaveRoom();
-      hideOverlays();
     }
   });
 
@@ -1583,6 +1215,19 @@
     else if (scene === "boutique" || scene === "records" || scene === "club") enterInterior(scene === "club" ? "club" : scene);
     else fitPicture(isMobile() ? 9 / 16 : 16 / 9, false);
   });
+
+  window.__WORLD = {
+    getScene: () => scene,
+    skipOpening,
+    goPlace,
+    enterInterior,
+    walkInto,
+    inspectGarment,
+    wardrobe,
+    crate,
+    layerPoint,
+    pictureVideo
+  };
 
   async function boot() {
     formatKey = isMobile() ? "mobile" : "desktop";
