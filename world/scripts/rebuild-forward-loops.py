@@ -68,15 +68,9 @@ def encode(frames, fps, dest):
 def rebuild(fmt):
     src = os.path.join(ASSET, fmt, "social-club-idle.mp4")
     frames, fps = read_frames(src)
-    if len(frames) < FORWARD_FRAMES:
-        raise RuntimeError(src + " is shorter than the forward half")
-    # If the file is already the rebuilt forward loop, do not trim it again.
-    if len(frames) <= FORWARD_FRAMES:
-        print(fmt, "social-club-idle.mp4 already forward-only:", len(frames))
-        return
-    looped = crossfade_loop(frames[:FORWARD_FRAMES], OVERLAP)
-    encode(looped, fps, src)
-    print(fmt, "social-club-idle.mp4", len(frames), "->", len(looped))
+    # The Pass 2 crossfade left a 10-frame double exposure on the people at the table.
+    # Keep the restored filmed idle; do not rebuild it.
+    print(fmt, "social-club-idle.mp4 left unchanged:", len(frames), "frames at", fps)
 
 
 def reverse_exit(fmt, stem):
