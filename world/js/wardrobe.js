@@ -2,48 +2,86 @@
 (function (global) {
   const REST_YAW = -0.69;
   const DT = 1 / 120;
-  const COLS = 8;
-  const ROWS = 12;
+  const COLS = 13;
+  const ROWS = 21;
   const INSPECT_TWIST = 0.64;
 
   const VERT = `#version 300 es
     in vec2 a_uv;
     in vec3 a_pos;
     uniform vec2 u_res;
-    uniform float u_blur;
     out vec2 v_uv;
-    out float v_shade;
     void main() {
       vec2 clip = vec2((a_pos.x / u_res.x) * 2.0 - 1.0, 1.0 - (a_pos.y / u_res.y) * 2.0);
-      gl_Position = vec4(clip, a_pos.z * 0.001, 1.0);
+      gl_Position = vec4(clip, 0.0, 1.0);
       v_uv = a_uv;
-      v_shade = 0.78 + 0.22 * a_uv.x;
     }
   `;
 
   const FRAG = `#version 300 es
-    precision mediump float;
+    precision highp float;
     in vec2 v_uv;
-    in float v_shade;
     uniform sampler2D u_tex;
     uniform float u_opacity;
     uniform float u_dark;
     uniform vec2 u_texel;
     uniform float u_soft;
+    uniform int u_mode;
+    uniform vec2 u_size;
+    uniform float u_back;
     out vec4 outColor;
     void main() {
-      vec4 c = texture(u_tex, v_uv);
-      if (u_soft > 0.01) {
-        vec4 b = texture(u_tex, v_uv + vec2(u_texel.x, 0.0) * u_soft);
-        b += texture(u_tex, v_uv - vec2(u_texel.x, 0.0) * u_soft);
-        b += texture(u_tex, v_uv + vec2(0.0, u_texel.y) * u_soft);
-        b += texture(u_tex, v_uv - vec2(0.0, u_texel.y) * u_soft);
-        c = mix(c, b * 0.25, clamp(u_soft * 0.35, 0.0, 0.85));
+      if (u_mode == 1) {
+        // Brushed antique brass tube, with a continuous cylindrical highlight.
+        float x = v_uv.y * 2.0 - 1.0;
+        float n = sqrt(max(0.0, 1.0 - x*x));
+        float diff = 0.28 + 0.52*n;
+        float spec = exp(-pow((x+0.38)/0.20,2.0))*0.72;
+        float rim = exp(-pow((x-0.65)/0.16,2.0))*0.22;
+        float grain = sin(v_uv.x*u_size.x*1.7 + x*37.0)*0.012
+                    + sin(x*91.0 + v_uv.x*9.0)*0.018;
+        vec3 col = vec3(0.48,0.36,0.22)*(diff+grain)
+                 + vec3(0.95,0.81,0.57)*(spec+rim)*0.65;
+        float edge = 1.0-smoothstep(0.82,1.0,abs(x));
+        outColor=vec4(col*u_dark,edge*u_opacity);
+        return;
       }
-      if (c.a < 0.08) discard;
-      c.rgb *= v_shade * u_dark;
-      c.rgb = mix(c.rgb, c.rgb * vec3(1.06, 0.97, 0.86), 0.35);
-      outColor = vec4(c.rgb, c.a * u_opacity);
+      if (u_mode == 2) {
+        vec2 q=(v_uv-0.5)*2.0;
+        float a=exp(-dot(q,q)*3.5)*(1.0-smoothstep(0.8,1.0,length(q)));
+        outColor=vec4(0.015,0.01,0.006,a*u_opacity);
+        return;
+      }
+      if (u_mode == 3) {
+        vec2 q=(v_uv-0.5)*2.0;
+        float r=length(q);
+        float a=1.0-smoothstep(0.78,1.0,r);
+        float light=0.3+0.7*sqrt(max(0.0,1.0-r*r));
+        vec3 col=mix(vec3(0.07,0.055,0.04),vec3(0.65,0.49,0.29),light);
+        col += vec3(0.25,0.20,0.13)*exp(-length(q-vec2(-0.3,-0.35))*4.0);
+        outColor=vec4(col*u_dark,a*u_opacity);
+        return;
+      }
+      vec4 c=texture(u_tex,v_uv);
+      if(u_soft>0.01){
+        vec4 b=texture(u_tex,v_uv+vec2(u_texel.x,0.0)*u_soft);
+        b+=texture(u_tex,v_uv-vec2(u_texel.x,0.0)*u_soft);
+        b+=texture(u_tex,v_uv+vec2(0.0,u_texel.y)*u_soft);
+        b+=texture(u_tex,v_uv-vec2(0.0,u_texel.y)*u_soft);
+        c=mix(c,b*0.25,clamp(u_soft*0.35,0.0,0.85));
+      }
+      if(c.a<0.025) discard;
+      if(u_mode==4){
+        outColor=vec4(0.012,0.008,0.004,c.a*u_opacity*smoothstep(0.19,0.30,v_uv.y));
+        return;
+      }
+      float wave=sin(v_uv.x*15.0+v_uv.y*3.0)*sin(v_uv.y*8.0+1.0);
+      float cloth=smoothstep(0.15,0.28,v_uv.y);
+      float light=0.88 + 0.15*v_uv.x + 0.08*(1.0-v_uv.y)
+                 + 0.10*sin(v_uv.x*3.14159) + wave*0.045*cloth;
+      c.rgb *= light*u_dark;
+      c.rgb=mix(c.rgb,c.rgb*vec3(1.06,0.98,0.88),0.4);
+      outColor=vec4(c.rgb,c.a*u_opacity);
     }
   `;
 
@@ -123,7 +161,7 @@
     this.mobile = !!(opts && opts.mobile);
     canvas.hidden = false;
     inspectCanvas.hidden = false;
-    const glOpts = { alpha: true, premultipliedAlpha: false, antialias: true, preserveDrawingBuffer: true };
+    const glOpts = { alpha: true, premultipliedAlpha: true, antialias: true, preserveDrawingBuffer: true };
     this.gl = canvas.getContext("webgl2", glOpts);
     this.igl = inspectCanvas.getContext("webgl2", glOpts);
     if (!this.gl || !this.igl) {
@@ -142,7 +180,7 @@
   BSFWardrobe.prototype._setupGL = function (gl, program) {
     gl.useProgram(program);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.disable(gl.DEPTH_TEST);
     const uv = [];
     const indices = [];
@@ -756,6 +794,590 @@
     inertCanvas.hidden = false;
     inertCanvas.style.opacity = "0";
   };
+
+
+  /* Complete freestanding rack, drawn in the same picture coordinates as the garments. */
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const lerp = (a, b, t) => a + (b-a)*t;
+  const smooth = t => { t=clamp(t,0,1); return t*t*(3-2*t); };
+
+  BSFWardrobe.prototype.rackGeometry = function () {
+    const c=this.canvas;
+    const w=(c && c.clientWidth)||1280, h=(c && c.clientHeight)||720;
+    const st=c && c.closest ? c.closest('#stage') : null;
+    const sw=st ? st.clientWidth : w, sh=st ? st.clientHeight : h;
+    const l=Math.max(0,(w-sw)/2/w), t=Math.max(0,(h-sh)/2/h);
+    const vw=1-2*l, vh=1-2*t;
+    const P=(x,y)=>({x:l+x*vw,y:t+y*vh});
+    if(this.mobile){
+      return {
+        a:P(.09,.145), b:P(.91,.195),
+        af:P(.09,.865), bf:P(.91,.825),
+        scale:vh, l:l, t:t, vw:vw, vh:vh, w:w,h:h
+      };
+    }
+    return {
+      a:P(.10,.105), b:P(.70,.205),
+      af:P(.10,.915), bf:P(.70,.825),
+      scale:vh,l:l,t:t,vw:vw,vh:vh,w:w,h:h
+    };
+  };
+
+  BSFWardrobe.prototype.railPoint = function (t) {
+    if(!this.canvas)return {x:.2+t*.5,y:.16};
+    const r=this.rackGeometry();
+    return {x:lerp(r.a.x,r.b.x,t),y:lerp(r.a.y,r.b.y,t)};
+  };
+
+  BSFWardrobe.prototype.slotAtX = function (x) {
+    const r=this.rackGeometry();
+    return clamp((x-r.a.x)/(r.b.x-r.a.x),...this.slotBounds());
+  };
+
+  BSFWardrobe.prototype.restSlot = function(index,count){
+    const n=count==null?this.items.length:count;
+    if(n<=1)return .5;
+    const b=this.slotBounds();
+    return lerp(b[0],b[1],index/(n-1));
+  };
+
+  BSFWardrobe.prototype.slotBounds=function(){
+    return this.mobile?[.16,.84]:[.115,.875];
+  };
+
+  const originalLoad=BSFWardrobe.prototype.load;
+  BSFWardrobe.prototype.load=function(garments){
+    this.hovered=-1;
+    this.browseIndex=0;
+    this.scrollAccum=0;
+    this.browseCooldown=0;
+    this.time=0;
+    originalLoad.call(this,garments);
+    this.items.forEach((g,i)=>{
+      g.phase=i*1.73;
+      g.swing=0;g.swingVel=0;
+      g.hover=0;g.wrap=-1;
+      g.depth=1;
+      if(g.image){
+        const c=document.createElement('canvas');
+        c.width=152;c.height=200;
+        const ctx=c.getContext('2d',{willReadFrequently:true});
+        ctx.drawImage(g.image,0,0,c.width,c.height);
+        g.alphaData=ctx.getImageData(0,0,c.width,c.height).data;
+        g.alphaW=c.width;g.alphaH=c.height;
+      }
+    });
+  };
+
+  BSFWardrobe.prototype._cleanTextureSource=function(img){
+    const c=document.createElement('canvas');
+    c.width=img.naturalWidth||img.width;
+    c.height=img.naturalHeight||img.height;
+    c.getContext('2d').drawImage(img,0,0);
+    return c;
+  };
+
+  const originalUpload=BSFWardrobe.prototype._upload;
+  BSFWardrobe.prototype._upload=function(gl,img){
+    const tex=originalUpload.call(this,gl,img);
+    if(tex){
+      gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    }
+    return tex;
+  };
+
+  const originalSetup=BSFWardrobe.prototype._setupGL;
+  BSFWardrobe.prototype._setupGL=function(gl,program){
+    originalSetup.call(this,gl,program);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    program.uniforms={};
+    const count=gl.getProgramParameter(program,gl.ACTIVE_UNIFORMS);
+    for(let i=0;i<count;i++){
+      const info=gl.getActiveUniform(program,i);
+      program.uniforms[info.name]=gl.getUniformLocation(program,info.name);
+    }
+    // A separate quad buffer avoids changing the garment mesh topology.
+    program.quad=gl.createBuffer();
+  };
+
+  BSFWardrobe.prototype._step=function(dt){
+    this.time=(this.time||0)+dt;
+    this.browseCooldown=Math.max(0,(this.browseCooldown||0)-dt);
+    const n=this.items.length;
+    const restGap=n>1?.85/(n-1):.08;
+    this.items.forEach((g,i)=>{
+      if(g.wrap>=0){
+        g.wrap+=dt;
+        if(g.wrap>=.16 && !g.wrapMoved){
+          g.slot=g.slotTarget;
+          g.slotVel=0;
+          g.wrapMoved=true;
+        }
+        if(g.wrap>=.34){g.wrap=-1;g.wrapMoved=false;}
+      }
+      if(this.sliding!==i){
+        const acc=(g.slotTarget-g.slot)*65 - g.slotVel*15.5;
+        g.slotVel+=acc*dt;
+        g.slot+=g.slotVel*dt;
+        if(Math.abs(g.slotTarget-g.slot)<.00002 && Math.abs(g.slotVel)<.0002){
+          g.slot=g.slotTarget;g.slotVel=0;
+        }
+      }
+      g.inspect+=(g.inspectTarget-g.inspect)*Math.min(1,dt*8);
+      if(Math.abs(g.inspectTarget-g.inspect)<.001)g.inspect=g.inspectTarget;
+
+      let neighbor=0;
+      const active=this.sliding!=null?this.sliding:this.inspecting;
+      if(active!=null && active!==i && this.items[active]){
+        const delta=g.slotTarget-this.items[active].slot;
+        if(Math.abs(delta)<restGap*1.8){
+          neighbor=(delta<0?-1:1)*(1-Math.abs(delta)/(restGap*1.8))*.18;
+        }
+      }
+      g.separation=(g.separation||0)+(neighbor-(g.separation||0))*Math.min(1,dt*7);
+
+      const hover=this.hovered===i && this.inspecting==null ? 1:0;
+      g.hover=(g.hover||0)+(hover-(g.hover||0))*Math.min(1,dt*9);
+      const base=this.sliding===i ? -.30 : REST_YAW;
+      const target=this.inspecting===i ? 0 : lerp(base,-.32,g.hover||0);
+      g.yaw+=(target-g.yaw)*Math.min(1,dt*8);
+      g.lift+=((this.sliding===i?1:0)-g.lift)*Math.min(1,dt*12);
+
+      const dx=g.slot-(g.prevSlot==null?g.slot:g.prevSlot);
+      g.prevSlot=g.slot;
+      const impulse=-dx*7;
+      g.swingVel=(g.swingVel||0)+impulse;
+      g.swingVel+=(-(g.swing||0)*32-(g.swingVel||0)*5.2)*dt;
+      g.swing=clamp((g.swing||0)+g.swingVel*dt,-.10,.10);
+
+      g.mesh.forEach(p=>{
+        // The hook and wooden shoulders remain rigid; only the fabric underneath sways.
+        const f=smooth((p.v-.17)/.83);
+        const sleeve=(p.u<.18||p.u>.82)?1.15:1;
+        const ambient=Math.sin(this.time*1.25+(g.phase||0)-p.v*1.8)*.0045
+                    +Math.sin(this.time*.73+(g.phase||0)*1.3+p.u*3)*.0025;
+        const ox=f*f*((g.swing||0)*sleeve+ambient);
+        const oz=f*Math.sin(this.time*1.1+(g.phase||0)+p.u*4)*.006;
+        p.x=p.u-.5+ox;
+        p.y=p.v-Math.abs(ox)*.025*f;
+        p.z=Math.sin(p.u*Math.PI)*.025*f+oz;
+      });
+    });
+  };
+
+  BSFWardrobe.prototype.layoutOf=function(g,inspecting){
+    const r=this.rackGeometry(),w=r.w,h=r.h;
+    const bounds=this.slotBounds();
+    const slot=clamp(g.slot+(g.separation||0),bounds[0],bounds[1]);
+    const hook=this.railPoint(slot);
+    const depth=1-slot*.19;
+    const img=g.image;
+    const aspect=img?(img.naturalWidth||img.width)/(img.naturalHeight||img.height):.76;
+
+    let gh=h*r.scale*(this.mobile?.50:.62)*depth;
+    if(this.mobile){
+      // Keep the projected garment inside the portrait frame.
+      gh=Math.min(gh,w*.95);
+    }
+    let gw=gh*aspect*(this.mobile?.52:.65);
+    if(this.mobile){
+      // Unusual portrait sizes still keep the hanging garments inside the side posts.
+      gw=Math.min(gw,(r.b.x-r.a.x)*w*.36);
+    }
+    let cx=hook.x*w;
+    let lift=g.lift*h*.006;
+    let cy=hook.y*h-gh*.032-lift;
+    let yaw=g.yaw+g.twist;
+
+    if(inspecting||g.inspect>.001){
+      const t=smooth(g.inspect);
+      let ih=h*r.scale*(this.mobile?.60:.72);
+      let iw=ih*aspect;
+      const maxW=w*r.vw*(this.mobile?.88:.48);
+      if(iw>maxW){iw=maxW;ih=iw/aspect;}
+      const ix=w*(r.l+r.vw*(this.mobile?.50:.46));
+      const iy=h*(r.t+r.vh*(this.mobile?.13:.10));
+      cx=lerp(cx,ix,t);cy=lerp(cy,iy,t);
+      gw=lerp(gw,iw,t);gh=lerp(gh,ih,t);
+      // g.yaw itself interpolates to frontal during inspection.
+      yaw=g.yaw+g.twist;
+    }
+    return {w:w,h:h,cx:cx,cy:cy,gw:gw,gh:gh,yaw:yaw,hook:hook};
+  };
+
+  BSFWardrobe.prototype.project=function(g,p,lay){
+    const cos=Math.cos(lay.yaw),sin=Math.sin(lay.yaw);
+    const lx=p.x*lay.gw;
+    const anchor=lay.gh*.032;
+    const ly=p.y*lay.gh-anchor;
+    const z=lx*sin+p.z*lay.gw;
+    const focal=Math.max(lay.w,lay.h)*1.8;
+    const persp=focal/(focal+z);
+    // Rotate the hanger around its contact point with the rail.
+    const swing=(g.swing||0)*.22;
+    const x=lx*cos*persp + p.z*lay.gw*.12*sin;
+    const y=ly*persp - lx*sin*.16;
+    return {
+      x:lay.cx+x*Math.cos(swing)+y*Math.sin(swing),
+      y:lay.cy+anchor+y*Math.cos(swing)-x*Math.sin(swing),
+      z:0
+    };
+  };
+
+  function uniform(gl,pr,name){
+    return pr.uniforms ? pr.uniforms[name] : gl.getUniformLocation(pr,name);
+  }
+
+  BSFWardrobe.prototype._quad=function(points,mode,opacity,dark,length){
+    const gl=this.gl,pr=this.program;
+    gl.useProgram(pr);
+    const data=[];
+    const uv=[0,0,1,0,0,1,0,1,1,0,1,1];
+    const order=[0,1,2,2,1,3];
+    order.forEach((k,j)=>{
+      data.push(points[k][0],points[k][1],0,uv[j*2],uv[j*2+1]);
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER,pr.quad);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(pr._locPos);
+    gl.vertexAttribPointer(pr._locPos,3,gl.FLOAT,false,20,0);
+    gl.enableVertexAttribArray(pr._locUv);
+    gl.vertexAttribPointer(pr._locUv,2,gl.FLOAT,false,20,12);
+    gl.uniform2f(uniform(gl,pr,'u_res'),this.canvas.clientWidth,this.canvas.clientHeight);
+    gl.uniform1i(uniform(gl,pr,'u_mode'),mode);
+    gl.uniform1f(uniform(gl,pr,'u_opacity'),opacity);
+    gl.uniform1f(uniform(gl,pr,'u_dark'),dark==null?1:dark);
+    gl.uniform2f(uniform(gl,pr,'u_size'),length||1,1);
+    gl.drawArrays(gl.TRIANGLES,0,6);
+  };
+
+  BSFWardrobe.prototype._drawRack=function(){
+    const r=this.rackGeometry(),w=r.w,h=r.h;
+    const self=this;
+    const dim=this.inspecting!=null?.55:1;
+    const unit=h*r.scale/900;
+    const P=q=>[q.x*w,q.y*h];
+    const A=P(r.a),B=P(r.b),AF=P(r.af),BF=P(r.bf);
+    const tube=(a,b,width,dark)=>{
+      const dx=b[0]-a[0],dy=b[1]-a[1];
+      const len=Math.hypot(dx,dy)||1;
+      const nx=-dy/len*width/2,ny=dx/len*width/2;
+      self._quad([
+        [a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],
+        [a[0]-nx,a[1]-ny],[b[0]-nx,b[1]-ny]
+      ],1,1,(dark||1)*dim,len);
+    };
+    const rect=(x,y,rx,ry,mode,op)=>self._quad([
+      [x-rx,y-ry],[x+rx,y-ry],[x-rx,y+ry],[x+rx,y+ry]
+    ],mode,op,dim,1);
+    const joint=(p,rad,dark)=>tube([p[0],p[1]-rad],[p[0],p[1]+rad],rad*2,dark);
+
+    const d1=(this.mobile?24:27)*unit;
+    const d2=(this.mobile?17:19)*unit;
+    const leftFront=[AF[0]-d1*.72,AF[1]+d1*.74];
+    const leftBack=[AF[0]+d1*.72,AF[1]-d1*.74];
+    const rightFront=[BF[0]-d2*.70,BF[1]+d2*.66];
+    const rightBack=[BF[0]+d2*.70,BF[1]-d2*.66];
+
+    rect((AF[0]+BF[0])/2,(AF[1]+BF[1])/2+8*unit,
+         (BF[0]-AF[0])*.59,25*unit,2,.65);
+    [leftFront,leftBack,rightFront,rightBack].forEach(p=>{
+      rect(p[0]+3*unit,p[1]+8*unit,17*unit,6*unit,2,.7);
+    });
+
+    // Rear floor rail and the two cross feet form one connected base.
+    tube(leftBack,rightBack,8*unit,.76);
+    tube(leftBack,leftFront,12*unit,.92);
+    tube(rightBack,rightFront,9*unit,.88);
+    tube(AF,leftBack,11*unit,.92);
+
+    [[leftBack,1],[rightBack,.82],[leftFront,1],[rightFront,.85]].forEach(([p,s])=>{
+      tube([p[0],p[1]-2*unit],[p[0],p[1]+5*unit],6*unit,.8);
+      rect(p[0],p[1]+7*unit,5.5*unit*s,6*unit*s,3,1);
+    });
+
+    tube(leftFront,rightFront,11*unit,1);
+    tube(A,AF,15*unit,1);
+    tube(B,BF,11*unit,.9);
+
+    // Extend the rail a fraction beyond each joint to close both corners.
+    tube([A[0]-7*unit,A[1]-1.5*unit],[B[0]+6*unit,B[1]+1.2*unit],13*unit,1);
+    // Uprights meet the rail with rounded solid connectors.
+    [[A,8],[B,6],[AF,7.5],[BF,5.5]].forEach(([p,rad])=>{
+      rect(p[0],p[1],rad*unit,rad*unit,3,1);
+    });
+    tube([A[0],A[1]+9*unit],[A[0],A[1]+19*unit],19*unit,.9);
+    tube([B[0],B[1]+7*unit],[B[0],B[1]+15*unit],14*unit,.85);
+  };
+
+  BSFWardrobe.prototype._draw2dRack=function(ctx){
+    const r=this.rackGeometry(),w=r.w,h=r.h,u=h*r.scale/900;
+    const A=[r.a.x*w,r.a.y*h],B=[r.b.x*w,r.b.y*h],
+          C=[r.af.x*w,r.af.y*h],D=[r.bf.x*w,r.bf.y*h];
+    ctx.save();ctx.globalAlpha=1;ctx.lineCap='round';ctx.lineJoin='round';
+    const line=(a,b)=>{ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();};
+    const segments=[[C,D],[A,C],[B,D],[A,B],
+      [[C[0]-23*u,C[1]+23*u],[C[0]+23*u,C[1]-23*u]],
+      [[D[0]-17*u,D[1]+17*u],[D[0]+17*u,D[1]-17*u]],
+      [[C[0]+23*u,C[1]-23*u],[D[0]+17*u,D[1]-17*u]]];
+    ctx.strokeStyle='#392b1b';ctx.lineWidth=15*u;segments.forEach(s=>line(s[0],s[1]));
+    ctx.strokeStyle='#a18455';ctx.lineWidth=9*u;segments.forEach(s=>line(s[0],s[1]));
+    ctx.restore();
+  };
+
+  BSFWardrobe.prototype._drawGarment=function(gl,program,g,inspecting,dimRack){
+    if(!g.image)return;
+    const lay=this.layoutOf(g,inspecting);
+    const pr=program;
+    let alpha=1;
+    if(g.wrap>=0){
+      alpha=g.wrap<.16?1-g.wrap/.16:smooth((g.wrap-.16)/.18);
+    }
+    const img=g.image;
+    const render=(ox,oy,mode,opacity)=>{
+      const pos=[];
+      g.mesh.forEach(p=>{
+        const q=this.project(g,p,lay);
+        pos.push(q.x+ox,q.y+oy,0);
+      });
+      gl.useProgram(pr);
+      gl.bindBuffer(gl.ARRAY_BUFFER,pr._uvBuf);
+      gl.enableVertexAttribArray(pr._locUv);
+      gl.vertexAttribPointer(pr._locUv,2,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,pr._posBuf);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(pr._locPos);
+      gl.vertexAttribPointer(pr._locPos,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,pr._ibo);
+      gl.uniform2f(uniform(gl,pr,'u_res'),this.canvas.clientWidth,this.canvas.clientHeight);
+      gl.uniform1i(uniform(gl,pr,'u_mode'),mode);
+      gl.uniform1f(uniform(gl,pr,'u_opacity'),opacity);
+      const depthLight=1-clamp(g.slot,0,1)*.10;
+      gl.uniform1f(uniform(gl,pr,'u_dark'),inspecting?1.02:(dimRack?.53:(.91+.12*(g.hover||0))*depthLight));
+      gl.uniform1f(uniform(gl,pr,'u_soft'),mode===4?5:(dimRack?2.4:0));
+      gl.uniform2f(uniform(gl,pr,'u_texel'),1/(img.naturalWidth||img.width),1/(img.naturalHeight||img.height));
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D,inspecting?g.inspectTexture:g.texture);
+      gl.uniform1i(uniform(gl,pr,'u_tex'),0);
+      gl.drawElements(gl.TRIANGLES,pr._count,gl.UNSIGNED_SHORT,0);
+    };
+    const unit=this.canvas.clientHeight/900;
+    render(-9*unit,7*unit,4,.38*alpha);
+    render(-4*unit,3*unit,4,.28*alpha);
+    render(0,0,0,alpha);
+  };
+
+  BSFWardrobe.prototype.sortedItems=function(){
+    // Far (right) to near (left); the actively carried garment is drawn last.
+    return this.items.map((g,i)=>({g:g,i:i})).sort((a,b)=>{
+      if(this.sliding===a.i)return 1;
+      if(this.sliding===b.i)return -1;
+      return b.g.slot-a.g.slot;
+    });
+  };
+
+  BSFWardrobe.prototype.draw=function(){
+    if(!this.canvas)return;
+    if(this.fallback2d){this._draw2d();return;}
+    const gl=this.gl;
+    // Draw the rack as a transparent overlay in fixed 2D picture coordinates.
+    // Painter ordering keeps every structural member visible without depth or culling artifacts.
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.STENCIL_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.viewport(0,0,this.canvas.width,this.canvas.height);
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    this._drawRack();
+    const inspecting=this.inspecting;
+    this.sortedItems().forEach(({g,i})=>{
+      if(inspecting===i)return;
+      this._drawGarment(gl,this.program,g,false,inspecting!=null);
+    });
+    const igl=this.igl;
+    igl.viewport(0,0,this.inspectCanvas.width,this.inspectCanvas.height);
+    igl.clearColor(0,0,0,0);igl.clear(igl.COLOR_BUFFER_BIT);
+    if(inspecting!=null&&this.items[inspecting]){
+      this._drawGarment(igl,this.iprogram,this.items[inspecting],true,false);
+    }
+    this.canvas.classList.toggle('is-defocused',inspecting!=null);
+    this.canvas.classList.toggle('is-ready',this.opacity>.02);
+    this.inspectCanvas.classList.toggle('is-ready',inspecting!=null&&this.opacity>.02);
+  };
+
+  const original2d=BSFWardrobe.prototype._draw2d;
+  BSFWardrobe.prototype._draw2d=function(){
+    original2d.call(this);
+    // The fallback draws garments after a separate rack pass below.
+  };
+
+  BSFWardrobe.prototype._draw2d=function(){
+    const ctx=this.ctx,w=this.canvas.clientWidth,h=this.canvas.clientHeight;
+    ctx.setTransform(this.canvas.width/w,0,0,this.canvas.height/h,0,0);
+    ctx.clearRect(0,0,w,h);
+    this._draw2dRack(ctx);
+    this.sortedItems().forEach(({g,i})=>{
+      if(this.inspecting===i||!g.image)return;
+      const l=this.layoutOf(g,false),sx=Math.cos(l.yaw);
+      ctx.save();ctx.globalAlpha=this.inspecting!=null?.55:1;
+      ctx.drawImage(g.image,l.cx-l.gw*sx/2,l.cy,l.gw*sx,l.gh);
+      ctx.restore();
+    });
+    const ic=this.ictx;
+    ic.setTransform(this.inspectCanvas.width/w,0,0,this.inspectCanvas.height/h,0,0);
+    ic.clearRect(0,0,w,h);
+    if(this.inspecting!=null&&this.items[this.inspecting]){
+      const g=this.items[this.inspecting],l=this.layoutOf(g,true);
+      ic.drawImage(g.image,l.cx-l.gw*Math.cos(l.yaw)/2,l.cy,l.gw*Math.cos(l.yaw),l.gh);
+    }
+  };
+
+  BSFWardrobe.prototype.pick=function(x,y){
+    const test=i=>{
+      const g=this.items[i];
+      if(!g||!g.image||!g.alphaData)return false;
+      if(g.wrap>=0&&g.wrap>.06&&g.wrap<.25)return false;
+      const l=this.layoutOf(g,this.inspecting===i);
+      const cos=Math.max(.25,Math.cos(l.yaw));
+      const u=(x-l.cx)/(l.gw*cos)+.5;
+      const v=(y-l.cy+(u-.5)*l.gw*Math.sin(l.yaw)*.16)/l.gh;
+      const hk=l.hook;
+      if(this.inspecting!==i && Math.hypot(x-hk.x*l.w,y-hk.y*l.h)<12)return true;
+      if(u<0||u>1||v<0||v>1)return false;
+      const ax=Math.min(g.alphaW-1,Math.floor(u*g.alphaW));
+      const ay=Math.min(g.alphaH-1,Math.floor(v*g.alphaH));
+      return g.alphaData[(ay*g.alphaW+ax)*4+3]>100;
+    };
+    if(this.inspecting!=null)return test(this.inspecting)?this.inspecting:-1;
+    const order=this.sortedItems().reverse();
+    for(const entry of order)if(test(entry.i))return entry.i;
+    return -1;
+  };
+
+  BSFWardrobe.prototype.setHover=function(i){
+    if(this.hovered===i)return;
+    this.hovered=i;
+    if(i>=0&&this.items[i])this.items[i].swingVel+=.055;
+  };
+
+  BSFWardrobe.prototype.scrollRack=function(delta){
+    if(!this.items.length||this.inspecting!=null||this.sliding!=null)return;
+    this.scrollAccum=(this.scrollAccum||0)+delta;
+    if(Math.abs(this.scrollAccum)<45)return;
+    const dir=Math.sign(this.scrollAccum);
+    this.scrollAccum=0;
+    if(this.browseCooldown>0)return;
+    this.browseCooldown=.12;
+
+    // Cycle garments along the rail. The exiting end garment fades at the end
+    // and reappears on the opposite end, always attached to the same rail.
+    if(this.items.some(g=>g.wrap>=0))return;
+    const order=this.items.slice().sort((a,b)=>a.slotTarget-b.slotTarget);
+    const n=order.length;
+    const wrapped=dir>0?order[0]:order[n-1];
+    if(dir>0)order.push(order.shift());else order.unshift(order.pop());
+    order.forEach((g,i)=>{
+      g.slotTarget=this.restSlot(i,n);
+      g.swingVel+=dir*-.035;
+    });
+    wrapped.wrap=0;wrapped.wrapMoved=false;
+    this.setHover(-1);
+  };
+
+  BSFWardrobe.prototype.beginSlide=function(index,slot){
+    const g=this.items[index];
+    if(!g)return;
+    this.items.forEach(it=>{
+      if(it.wrap>=0){it.slot=it.slotTarget;it.wrap=-1;it.wrapMoved=false;}
+      it.inspectTarget=0;it.yawTarget=REST_YAW;it.twist=0;
+    });
+    this.sliding=index;this.inspecting=null;
+    if(slot!=null)g.slot=slot;
+  };
+
+  BSFWardrobe.prototype.slideTo=function(index,xNorm){
+    const g=this.items[index];if(!g)return;
+    g.slot=clamp(xNorm,...this.slotBounds());
+    const n=this.items.length;
+    let nearest=0,best=Infinity;
+    for(let i=0;i<n;i++){
+      const d=Math.abs(this.restSlot(i,n)-g.slot);
+      if(d<best){best=d;nearest=i;}
+    }
+    g.dropSlot=nearest;
+    // Push the other garments aside to open the insertion point.
+    const rest=this.items.filter((it,i)=>i!==index).sort((a,b)=>a.slotTarget-b.slotTarget);
+    rest.splice(nearest,0,g);
+    const gap=.85/Math.max(1,n-1);
+    rest.forEach((it,i)=>{it.slotTarget=this.restSlot(i,n);});
+    this.insertOpen=true;
+    this.showMarker(this.restSlot(nearest,n));
+    this._slideMarkerGap=gap;
+  };
+
+  BSFWardrobe.prototype.endSlide=function(index){
+    const g=this.items[index];if(!g)return;
+    this.sliding=null;this.insertOpen=false;
+    g.swingVel+=.16;
+    this.hideMarker();
+  };
+
+  BSFWardrobe.prototype.placeOnHook=function(xNorm){
+    if(this.inspecting==null)return;
+    const i=this.inspecting,g=this.items[i];
+    const n=this.items.length;
+    let nearest=clamp(Math.round((xNorm-this.slotBounds()[0])/((this.slotBounds()[1]-this.slotBounds()[0])/Math.max(1,n-1))),0,n-1);
+    const rest=this.items.filter((it,j)=>j!==i).sort((a,b)=>a.slotTarget-b.slotTarget);
+    rest.splice(nearest,0,g);
+    rest.forEach((it,j)=>{it.slotTarget=this.restSlot(j,n);});
+    this.returnToRack(i,g.slotTarget);
+  };
+
+  BSFWardrobe.prototype.returnToRack=function(index,slot){
+    const i=index==null?this.inspecting:index;
+    if(i==null)return;
+    const g=this.items[i];if(!g)return;
+    if(slot!=null)g.slotTarget=clamp(slot,...this.slotBounds());
+    g.inspectTarget=0;g.yawTarget=REST_YAW;g.twist=0;
+    g.swingVel+=.12;
+    this.inspecting=null;
+  };
+
+  BSFWardrobe.prototype.syncFormat=function(mobile){
+    if(this.mobile===!!mobile)return;
+    this.mobile=!!mobile;
+    const order=this.items.slice().sort((a,b)=>a.slotTarget-b.slotTarget);
+    order.forEach((g,i)=>{
+      g.slot=g.slotTarget=this.restSlot(i,order.length);
+      g.slotVel=0;g.wrap=-1;g.wrapMoved=false;
+    });
+  };
+
+  const originalUnmount=BSFWardrobe.prototype.unmount;
+  BSFWardrobe.prototype.unmount=function(){
+    this.hovered=-1;
+    originalUnmount.call(this);
+  };
+
+  BSFWardrobe.prototype.prerender=function(inertCanvas){
+    if(!inertCanvas||!this.items.length)return;
+    this.resize();this.draw();
+    if(this.gl)this.gl.finish();
+    const ctx=inertCanvas.getContext('2d');
+    inertCanvas.width=this.canvas.width;inertCanvas.height=this.canvas.height;
+    ctx.clearRect(0,0,inertCanvas.width,inertCanvas.height);
+    ctx.drawImage(this.canvas,0,0);
+    inertCanvas.hidden=false;inertCanvas.style.opacity='0';
+  };
+
 
   global.BSFWardrobe = BSFWardrobe;
 })(window);

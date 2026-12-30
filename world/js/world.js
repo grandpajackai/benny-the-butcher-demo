@@ -73,10 +73,11 @@
     return window.innerWidth < 820 || window.innerHeight > window.innerWidth;
   }
 
+  const ASSET_VERSION = "20261230-clear-street";
   function asset(name, dir) {
     if (!name) return "";
     const folder = dir || formatDir;
-    return "assets/cinematic/" + folder + name;
+    return "assets/cinematic/" + folder + name + "?v=" + ASSET_VERSION;
   }
 
   function sceneDir(wide) {
@@ -389,9 +390,32 @@
     }
   }
 
+  function boutiquePanLimits() {
+    const r = wardrobe.rackGeometry();
+    const w = picture.offsetWidth, h = picture.offsetHeight;
+    const u = h * r.scale / 900;
+    const left = Math.min(r.a.x, r.af.x) * w - (w - stage.clientWidth) / 2 - 27 * u;
+    const right = Math.max(r.b.x, r.bf.x) * w - (w - stage.clientWidth) / 2 + 25 * u;
+    const top = Math.min(r.a.y, r.b.y) * h - (h - stage.clientHeight) / 2 - 12 * u;
+    const bottom = Math.max(r.af.y, r.bf.y) * h - (h - stage.clientHeight) / 2 + 35 * u;
+    const margin = 4;
+    return {
+      minX: Math.min(0, Math.max(-(w - stage.clientWidth) / 2, margin - left)),
+      maxX: Math.max(0, Math.min((w - stage.clientWidth) / 2, stage.clientWidth - margin - right)),
+      minY: Math.min(0, Math.max(-(h - stage.clientHeight) / 2, margin - top)),
+      maxY: Math.max(0, Math.min((h - stage.clientHeight) / 2, stage.clientHeight - margin - bottom))
+    };
+  }
+
   function applyLook() {
+    if (scene === "boutique" && wardrobeMounted) clampLook();
     look.x += (look.tx - look.x) * 0.14;
     look.y += (look.ty - look.y) * 0.14;
+    if (scene === "boutique" && wardrobeMounted) {
+      const b = boutiquePanLimits();
+      look.x = Math.max(b.minX, Math.min(b.maxX, look.x));
+      look.y = Math.max(b.minY, Math.min(b.maxY, look.y));
+    }
     stage.style.setProperty("--look-x", look.x.toFixed(2) + "px");
     stage.style.setProperty("--look-y", look.y.toFixed(2) + "px");
   }
@@ -401,6 +425,11 @@
     const maxY = Math.max(0, (picture.offsetHeight - stage.clientHeight) / 2);
     look.tx = Math.max(-maxX, Math.min(maxX, look.tx));
     look.ty = Math.max(-maxY, Math.min(maxY, look.ty));
+    if (scene === "boutique" && wardrobeMounted && wardrobe.canvas) {
+      const b = boutiquePanLimits();
+      look.tx = Math.max(b.minX, Math.min(b.maxX, look.tx));
+      look.ty = Math.max(b.minY, Math.min(b.maxY, look.ty));
+    }
   }
 
   function clearLayer() {
@@ -432,7 +461,7 @@
       "tilted-pyrex-hoodie": "tilted-pyrex-hoodie-forest-green-yellow",
       "excelsior-hat": "premium-limited-edition-excelsior-hat"
     };
-    return "assets/cinematic/merch-hanging/" + (names[item.id] || item.id) + ".webp";
+    return "assets/cinematic/merch-premium/" + (names[item.id] || item.id) + ".webp?v=" + ASSET_VERSION;
   }
 
   function merchItems() {
@@ -648,6 +677,7 @@
       setScene("boutique");
       const start = keepRack ? Promise.resolve() : prepareBoutiqueRack(interior);
       start.then(() => {
+        wardrobe.syncFormat(isMobile());
         wardrobe.resize();
         fadeRackIn();
         fillCollection();
@@ -982,6 +1012,15 @@
       });
     }
 
+    if (scene === "boutique" && !e.target.closest("a, button, dialog, .collection-drawer, #caption")) {
+      const hp = layerPoint(e);
+      const hi = wardrobe.pick(hp.x, hp.y);
+      if (e.pointerType !== "touch") wardrobe.setHover(hi);
+      stage.style.cursor = hi >= 0 ? "pointer" : "";
+    } else if (!drag) {
+      stage.style.cursor = "";
+    }
+
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x;
     const dy = e.clientY - drag.y;
@@ -1000,7 +1039,7 @@
         if (adx >= 15 && adx > ady * 1.2) {
           drag.mode = "slide";
           wardrobe.beginSlide(drag.garment);
-        } else if (dy >= 16) {
+        } else if (Math.abs(dy) >= 16 && ady > adx) {
           drag.mode = "inspect";
           inspectGarment(drag.garment);
         }
@@ -1010,7 +1049,8 @@
         const rail = wardrobe.rail;
         const x0 = rail[0] ? rail[0][0] : 0.12;
         const x1 = rail[rail.length - 1] ? rail[rail.length - 1][0] : 0.63;
-        const t = (p.x / layer.clientWidth - x0) / Math.max(0.05, x1 - x0);
+        const rr = wardrobe.rackGeometry();
+        const t = drag.slot0 + dx / (layer.clientWidth * (rr.b.x - rr.a.x));
         wardrobe.slideTo(drag.garment, t);
         return;
       }
@@ -1058,7 +1098,7 @@
           const rail = wardrobe.rail;
           const x0 = rail[0] ? rail[0][0] : 0.12;
           const x1 = rail[rail.length - 1] ? rail[rail.length - 1][0] : 0.63;
-          const t = (p.x / layer.clientWidth - x0) / Math.max(0.05, x1 - x0);
+          const t = wardrobe.slotAtX(p.x / layer.clientWidth);
           wardrobe.placeOnHook(t);
           hideCaption();
         }
@@ -1208,6 +1248,20 @@
     });
   });
 
+  stage.addEventListener("wheel", (e) => {
+    if (scene !== "boutique" || !collection.hidden || roomMenu.open) return;
+    e.preventDefault();
+    const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    wardrobe.scrollRack(raw * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? stage.clientHeight : 1));
+  }, { passive: false });
+
+  stage.addEventListener("pointerleave", () => {
+    if (!drag) {
+      wardrobe.setHover(-1);
+      stage.style.cursor = "";
+    }
+  });
+
   stage.addEventListener("pointerdown", onPointerDown);
   stage.addEventListener("pointermove", onPointerMove);
   stage.addEventListener("pointerup", onPointerUp);
@@ -1251,7 +1305,7 @@
 
   async function boot() {
     formatKey = isMobile() ? "mobile" : "desktop";
-    const res = await fetch("assets/cinematic/manifest.json");
+    const res = await fetch("assets/cinematic/manifest.json?v=" + ASSET_VERSION, { cache: "no-cache" });
     manifest = await res.json();
     formatDir = manifest.formats[formatKey].dir;
     tick();
