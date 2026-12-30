@@ -73,7 +73,7 @@
     return window.innerWidth < 820 || window.innerHeight > window.innerWidth;
   }
 
-  const ASSET_VERSION = "20261230-road-clear";
+  const ASSET_VERSION = "20261230-road-preload";
   function asset(name, dir) {
     if (!name) return "";
     const folder = dir || formatDir;
@@ -561,6 +561,20 @@
     preload(asset(manifest.transitions.boutique.exitClip));
     preload(asset(manifest.transitions.records.exitClip));
     preload(asset(manifest.transitions.club.exitClip));
+    ["boutique", "records", "club"].forEach((place) => {
+      const interior = manifest.interiors[place];
+      if (!interior) return;
+      const interiorWide = isMobile() && interior.wideOnMobile;
+      const interiorDir = sceneDir(interiorWide);
+      if (interior.plate) {
+        const img = new Image();
+        img.src = asset(interior.plate, interiorDir);
+      }
+      if (interior.loop) preload(asset(interior.loop, interiorDir));
+    });
+    if (manifest.interiors.boutique && !wardrobeMounted) {
+      prepareBoutiqueRack(manifest.interiors.boutique).catch(() => {});
+    }
     setAmbience("street");
     showHint("street", "Drag to look. Step toward a door.");
     if (fromSettle) stage.classList.add("is-settled");
