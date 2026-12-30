@@ -73,7 +73,7 @@
     return window.innerWidth < 820 || window.innerHeight > window.innerWidth;
   }
 
-  const ASSET_VERSION = "20261230-smooth-cover";
+  const ASSET_VERSION = "20261230-road-clear";
   function asset(name, dir) {
     if (!name) return "";
     const folder = dir || formatDir;
