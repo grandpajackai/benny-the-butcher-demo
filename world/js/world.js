@@ -73,7 +73,7 @@
     return window.innerWidth < 820 || window.innerHeight > window.innerWidth;
   }
 
-  const ASSET_VERSION = "20261230-no-sedan";
+  const ASSET_VERSION = "20261230-smooth-cover";
   function asset(name, dir) {
     if (!name) return "";
     const folder = dir || formatDir;
@@ -214,6 +214,11 @@
         w = sw;
         h = w / aspect;
       }
+    } else if (!isMobile()) {
+      // Fill every desktop viewport while keeping the registered hotspot layer in sync.
+      const cover = Math.max(sw / aspect, sh) * 1.04;
+      h = cover;
+      w = h * aspect;
     } else if (sw / sh > aspect) {
       w = sw * 1.04;
       h = w / aspect;
