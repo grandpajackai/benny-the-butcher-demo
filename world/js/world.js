@@ -73,7 +73,7 @@
     return window.innerWidth < 820 || window.innerHeight > window.innerWidth;
   }
 
-  const ASSET_VERSION = "20261230-clear-street";
+  const ASSET_VERSION = "20261230-no-sedan";
   function asset(name, dir) {
     if (!name) return "";
     const folder = dir || formatDir;
