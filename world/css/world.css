@@ -286,7 +286,7 @@ img.shop-edge {
 }
 
 .vignette {
-  background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.38) 100%);
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, 0.24) 100%);
 }
 
 .letterbox {
