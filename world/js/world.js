@@ -73,7 +73,7 @@
     return window.innerWidth < 820 || window.innerHeight > window.innerWidth;
   }
 
-  const ASSET_VERSION = "20270101-flagship-v4";
+  const ASSET_VERSION = "20270101-flagship-v5";
   function asset(name, dir) {
     if (!name) return "";
     const folder = dir || formatDir;
@@ -818,7 +818,6 @@
   }
 
   function clubSeats(interior) {
-    if (formatKey === "mobile" && clubCorner !== "side" && interior.mobileSeats) return interior.mobileSeats;
     if (clubCorner === "side" && interior.side) {
       const seats = interior.side.seats || {};
       return seats[formatKey] || seats.desktop || {};
