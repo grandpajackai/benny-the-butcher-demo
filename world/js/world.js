@@ -73,7 +73,7 @@
     return window.innerWidth < 820 || window.innerHeight > window.innerWidth;
   }
 
-  const ASSET_VERSION = "20270101-flagship-v5";
+  const ASSET_VERSION = "20270102-flagship-v6";
   function asset(name, dir) {
     if (!name) return "";
     const folder = dir || formatDir;
@@ -247,6 +247,7 @@
   }
 
   function prepareVideo(video, url, loop) {
+    clearExitVideoStyle(video);
     video.loop = !!loop;
     video.muted = true;
     video.playsInline = true;
@@ -606,9 +607,264 @@
     if (fromSettle) stage.classList.add("is-settled");
   }
 
+  let activeExit = null;
+
+  function clearExitVideoStyle(video) {
+    if (!video.dataset.exitStyle) return;
+    ["left", "top", "right", "bottom", "width", "height", "transition", "opacity"].forEach((name) => {
+      video.style.removeProperty(name);
+    });
+    delete video.dataset.exitStyle;
+  }
+
+  function captureExitInterior(place) {
+    const sr = stage.getBoundingClientRect();
+    const pr = picture.getBoundingClientRect();
+    const overlay = document.createElement("div");
+    overlay.id = "exit-interior";
+    overlay.setAttribute("aria-hidden", "true");
+    overlay.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:8;background:#050403;";
+    const inner = document.createElement("div");
+    inner.style.cssText = "position:absolute;left:" + (pr.left - sr.left) + "px;top:" + (pr.top - sr.top) +
+      "px;width:" + pr.width + "px;height:" + pr.height + "px;";
+    overlay.appendChild(inner);
+
+    const current = pictureVideo();
+    const source = current || plateEl;
+    const canvas = document.createElement("canvas");
+    canvas.width = current ? current.videoWidth : (plateEl.naturalWidth || 1280);
+    canvas.height = current ? current.videoHeight : (plateEl.naturalHeight || 720);
+    canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+    const ctx = canvas.getContext("2d");
+    try { ctx.drawImage(source, 0, 0, canvas.width, canvas.height); } catch (err) {}
+    inner.appendChild(canvas);
+
+    const interior = manifest.interiors[place];
+    const wide = isMobile() && interior.wideOnMobile;
+    const plateUrl = asset(interior.plate, sceneDir(wide));
+    const exact = document.createElement("img");
+    exact.alt = "";
+    exact.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:fill;display:block;visibility:hidden;";
+    exact.src = plateUrl;
+    inner.appendChild(exact);
+
+    if (place === "boutique" && wardrobeMounted && !wardrobeCanvas.hidden) {
+      const cs = getComputedStyle(wardrobeCanvas);
+      const copy = document.createElement("canvas");
+      copy.width = wardrobeCanvas.width;
+      copy.height = wardrobeCanvas.height;
+      copy.getContext("2d").drawImage(wardrobeCanvas, 0, 0);
+      copy.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;";
+      copy.style.opacity = cs.opacity;
+      copy.style.filter = cs.filter;
+      inner.appendChild(copy);
+    }
+    if (place === "records" && crate.root) {
+      const copy = crate.root.cloneNode(true);
+      const originals = crate.root.querySelectorAll("*");
+      const copies = copy.querySelectorAll("*");
+      copies.forEach((el, i) => {
+        const cs = getComputedStyle(originals[i]);
+        el.style.opacity = cs.opacity;
+        el.style.transition = "none";
+        el.style.animation = "none";
+        el.removeAttribute("id");
+      });
+      inner.appendChild(copy);
+    }
+    picture.after(overlay);
+    return {
+      overlay,
+      exact,
+      revealPlate() {
+        if (exact.complete && exact.naturalWidth) exact.style.visibility = "visible";
+      }
+    };
+  }
+
+  function playExit(place, tr, captured) {
+    const gen = ++handoffGen;
+    const incoming = shotBack;
+    const overlay = captured.overlay;
+    videos.forEach((video) => video.pause());
+
+    // Use the returned street's framing throughout the outdoor part of the exit.
+    const street = manifest.street;
+    const wide = isMobile() && street.wideOnMobile;
+    fitPicture(wide ? 16 / 9 : (isMobile() ? 9 / 16 : 16 / 9), wide);
+    look.tx = look.ty = look.x = look.y = 0;
+    if (wide) {
+      const crop = street.mobileCrop;
+      look.tx = look.x = -(((crop.x + crop.w / 2) - 0.5) * picture.offsetWidth);
+      clampLook();
+      look.x = look.tx;
+    }
+    stage.style.setProperty("--look-x", look.x.toFixed(2) + "px");
+    stage.style.setProperty("--look-y", look.y.toFixed(2) + "px");
+    stage.style.setProperty("--look-z", "1");
+
+    // Portrait exits cover phones. Wider screens use the wide street exit,
+    // while the overlay still starts with this screen's own interior.
+    let portraitExit = false;
+    if (wide) {
+      const sr = stage.getBoundingClientRect();
+      const pr = picture.getBoundingClientRect();
+      const crop = street.mobileCrop;
+      const left = pr.left + crop.x * pr.width;
+      const right = left + crop.w * pr.width;
+      portraitExit = left <= sr.left + 0.5 && right >= sr.right - 0.5 &&
+        pr.top <= sr.top + 0.5 && pr.bottom >= sr.bottom - 0.5;
+    }
+    const url = asset(tr.exitClip, wide && !portraitExit ? wideDir : formatDir);
+    const exitFormat = formatKey;
+
+    incoming.pause();
+    incoming.loop = false;
+    incoming.muted = true;
+    incoming.playsInline = true;
+    clearExitVideoStyle(incoming);
+    incoming.dataset.exitStyle = "1";
+    incoming.style.transition = "none";
+    if (portraitExit) {
+      const crop = street.mobileCrop;
+      incoming.style.left = (crop.x * 100) + "%";
+      incoming.style.top = "0";
+      incoming.style.right = "auto";
+      incoming.style.bottom = "auto";
+      incoming.style.width = (crop.w * 100) + "%";
+      incoming.style.height = "100%";
+    }
+
+    let finished = false;
+    let timer = 0;
+    const active = () => gen === handoffGen && !finished;
+    const exitState = {
+      resize() {
+        if (!active() || formatKey !== exitFormat) {
+          fail();
+          return;
+        }
+        fitPicture(wide ? 16 / 9 : (isMobile() ? 9 / 16 : 16 / 9), wide);
+        look.tx = look.ty = look.x = look.y = 0;
+        if (wide) {
+          const crop = street.mobileCrop;
+          look.tx = look.x = -(((crop.x + crop.w / 2) - 0.5) * picture.offsetWidth);
+          clampLook();
+          look.x = look.tx;
+        }
+        stage.style.setProperty("--look-x", look.x.toFixed(2) + "px");
+        stage.style.setProperty("--look-y", look.y.toFixed(2) + "px");
+      }
+    };
+    activeExit = exitState;
+    const cleanup = () => {
+      if (activeExit === exitState) activeExit = null;
+      clearTimeout(timer);
+      incoming.removeEventListener("ended", onEnded);
+      incoming.removeEventListener("error", onError);
+      overlay.remove();
+    };
+    const fail = () => {
+      if (finished) return;
+      const stillActive = gen === handoffGen;
+      finished = true;
+      cleanup();
+      incoming.pause();
+      if (stillActive) enterStreet(false);
+    };
+    const onError = () => fail();
+    const onEnded = () => {
+      if (!active()) return;
+      finished = true;
+      cleanup();
+      incoming.pause();
+      enterStreet(false);
+    };
+    incoming.addEventListener("ended", onEnded);
+    incoming.addEventListener("error", onError);
+
+    // The encoded clip contains the complete interior-to-door crossfade.
+    // The preserved interior overlay performs that same 0.4 s crossfade here,
+    // so rooms with a different framing do not jump or leave double images.
+    const doorTime = 10.5 / 24;
+    if (!incoming.src || !incoming.src.endsWith(url)) {
+      incoming.src = url;
+      incoming.load();
+    }
+    const startedAt = performance.now();
+    let seekStarted = false;
+    let lastSeek = 0;
+    const waitForDoor = () => {
+      if (!active()) {
+        if (!finished && gen !== handoffGen) {
+          finished = true;
+          cleanup();
+        }
+        return;
+      }
+      if (incoming.currentSrc.endsWith(url) && incoming.readyState >= 1 && !incoming.seeking &&
+          Math.abs(incoming.currentTime - doorTime) >= 0.02 &&
+          (!seekStarted || performance.now() - lastSeek > 250)) {
+        seekStarted = true;
+        lastSeek = performance.now();
+        incoming.currentTime = doorTime;
+      }
+      const plateReady = captured.exact.complete;
+      if (seekStarted && incoming.currentSrc.endsWith(url) && !incoming.seeking && incoming.readyState >= 2 &&
+          Math.abs(incoming.currentTime - doorTime) < 0.02 && plateReady) {
+        captured.revealPlate();
+        videos.forEach((video) => {
+          if (video !== incoming) {
+            video.classList.remove("is-on", "is-front", "is-warming");
+          }
+        });
+        incoming.classList.remove("is-warming");
+        incoming.classList.add("is-front", "is-on");
+        plateEl.classList.add("is-off");
+        shotFront = incoming;
+        shotBack = incoming === shotA ? shotB : shotA;
+        clearTimeout(timer);
+
+        const fadeStart = performance.now();
+        const fade = (now) => {
+          if (!active()) {
+            if (!finished && gen !== handoffGen) {
+              finished = true;
+              cleanup();
+            }
+            return;
+          }
+          const t = Math.min(1, Math.max(0, (now - fadeStart) / 400));
+          const eased = t * t * (3 - 2 * t);
+          overlay.style.opacity = String(1 - eased);
+          if (t < 1) {
+            requestAnimationFrame(fade);
+          } else {
+            overlay.remove();
+            const playing = incoming.play();
+            if (playing && playing.catch) playing.catch(() => {
+              if (active()) fail();
+            });
+          }
+        };
+        requestAnimationFrame(fade);
+        return;
+      }
+      if (performance.now() - startedAt > 10000) {
+        fail();
+        return;
+      }
+      requestAnimationFrame(waitForDoor);
+    };
+    requestAnimationFrame(waitForDoor);
+  }
+
   function leaveRoom() {
     if (scene !== "boutique" && scene !== "records" && scene !== "club") return;
     const place = scene;
+    const useExit = !reducedMotion && !(place === "club" && clubCorner === "side") &&
+      manifest.transitions[place] && manifest.transitions[place].exitClip;
+    const captured = useExit ? captureExitInterior(place) : null;
     hideOverlays();
     const wide = isMobile() && manifest.street.wideOnMobile;
     preload(asset(manifest.street.loop, sceneDir(wide)));
@@ -623,6 +879,10 @@
     setScene("transition");
     clearLayer();
     showTitles("", "");
+    if (captured) {
+      playExit(place, tr, captured);
+      return;
+    }
     fitPicture(isMobile() ? 9 / 16 : 16 / 9, false);
     look.tx = look.ty = look.x = look.y = 0;
     playShot(tr.exitClip || tr.clip, tr.exitPoster || tr.poster, formatDir, () => enterStreet(false));
@@ -1335,6 +1595,7 @@
     formatDir = manifest ? manifest.formats[formatKey].dir : formatDir;
     if (scene === "street") enterStreet(false);
     else if (scene === "boutique" || scene === "records" || scene === "club") enterInterior(scene === "club" ? "club" : scene);
+    else if (activeExit) activeExit.resize();
     else fitPicture(isMobile() ? 9 / 16 : 16 / 9, false);
   });
 
