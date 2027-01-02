@@ -73,7 +73,7 @@
     return window.innerWidth < 820 || window.innerHeight > window.innerWidth;
   }
 
-  const ASSET_VERSION = "20270101-flagship-v2";
+  const ASSET_VERSION = "20270101-flagship-v3";
   function asset(name, dir) {
     if (!name) return "";
     const folder = dir || formatDir;
