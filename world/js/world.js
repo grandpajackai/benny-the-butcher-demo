@@ -73,7 +73,7 @@
     return window.innerWidth < 820 || window.innerHeight > window.innerWidth;
   }
 
-  const ASSET_VERSION = "20270101-flagship-v3";
+  const ASSET_VERSION = "20270101-flagship-v4";
   function asset(name, dir) {
     if (!name) return "";
     const folder = dir || formatDir;
@@ -302,12 +302,19 @@
     }, FADE_MS);
   }
 
-  function playShot(src, poster, dir, onEnded, onProgress) {
+  function removeBootPoster() {
+    const bootPoster = document.getElementById("boot-poster");
+    if (bootPoster) bootPoster.remove();
+    document.documentElement.style.background = "";
+  }
+
+  function playShot(src, poster, dir, onEnded, onProgress, onPainted) {
     const gen = ++handoffGen;
     const outgoing = pictureVideo();
     if (outgoing) holdFrame(outgoing);
     else if (poster) {
-      plateEl.src = asset(poster, dir);
+      const bootPoster = document.getElementById("boot-poster");
+      plateEl.src = onPainted && bootPoster ? bootPoster.src : asset(poster, dir);
       plateEl.classList.remove("is-off");
     }
 
@@ -350,12 +357,21 @@
         shotFront = incoming;
         shotBack = incoming === shotA ? shotB : shotA;
         faded = true;
+        if (onPainted) removeBootPoster();
         if (incoming.ended) ended = true;
         finish();
       });
+      if (onPainted) {
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            if (gen === handoffGen) onPainted();
+          });
+        });
+      }
     }).catch(() => {
       if (gen !== handoffGen) return;
       plateEl.classList.remove("is-off");
+      if (onPainted) onPainted();
       window.setTimeout(() => {
         if (gen === handoffGen && onEnded) onEnded();
       }, 1400);
@@ -524,6 +540,16 @@
   }
 
   function enterStreet(fromSettle) {
+    const bootPoster = document.getElementById("boot-poster");
+    if (bootPoster) {
+      const streetImage = new Image();
+      streetImage.onload = streetImage.onerror = () => {
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(removeBootPoster);
+        });
+      };
+      streetImage.src = asset(manifest.street.plate, isMobile() && manifest.street.wideOnMobile ? wideDir : formatDir);
+    }
     setScene("street");
     hideOverlays();
     showTitles("", "");
@@ -792,6 +818,7 @@
   }
 
   function clubSeats(interior) {
+    if (formatKey === "mobile" && clubCorner !== "side" && interior.mobileSeats) return interior.mobileSeats;
     if (clubCorner === "side" && interior.side) {
       const seats = interior.side.seats || {};
       return seats[formatKey] || seats.desktop || {};
@@ -904,12 +931,15 @@
         return;
       }
       const shot = shots[openingIndex];
-      showTitles(shot.line, shot.title);
+      const firstShot = openingIndex === 0;
+      if (!firstShot) showTitles(shot.line, shot.title);
       if (shots[openingIndex + 1]) preload(asset(shots[openingIndex + 1].clip));
       playShot(shot.clip, shot.poster, formatDir, () => {
         openingIndex += 1;
         run();
-      });
+      }, null, firstShot ? () => {
+        if (scene === "opening" && openingIndex === 0) showTitles(shot.line, shot.title);
+      } : null);
     };
 
     if (reducedMotion || skipBoot) {

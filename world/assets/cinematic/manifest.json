@@ -1293,157 +1293,31 @@
       }
     },
     "club": {
-      "plate": "social-club-interior.jpg",
-      "loop": "social-club-idle.mp4",
-      "wideOnMobile": true,
+      "plate": "social-club-intimate.jpg",
+      "loop": null,
+      "wideOnMobile": false,
       "seats": {
-        "fuego-base": {
-          "x": 0.0,
-          "y": 0.3,
-          "w": 0.125,
-          "h": 0.69,
-          "head": [
-            0.097,
-            0.423
-          ]
-        },
-        "sule": {
-          "x": 0.125,
-          "y": 0.305,
-          "w": 0.16,
-          "h": 0.455,
-          "head": [
-            0.191,
-            0.4
-          ]
-        },
-        "flames-dot-malik": {
-          "x": 0.285,
-          "y": 0.335,
-          "w": 0.115,
-          "h": 0.305,
-          "head": [
-            0.344,
-            0.416
-          ]
-        },
         "benny": {
-          "x": 0.4,
-          "y": 0.3,
-          "w": 0.2,
-          "h": 0.305,
-          "head": [
-            0.503,
-            0.372
-          ]
-        },
-        "heem-bsf": {
-          "x": 0.64,
-          "y": 0.335,
-          "w": 0.105,
-          "h": 0.305,
-          "head": [
-            0.701,
-            0.411
-          ]
-        },
-        "ot-the-real": {
-          "x": 0.745,
-          "y": 0.32,
-          "w": 0.082,
-          "h": 0.48,
-          "head": [
-            0.8,
-            0.414
-          ]
-        },
-        "rick-hyde": {
-          "x": 0.842,
-          "y": 0.27,
-          "w": 0.158,
+          "x": 0.32,
+          "y": 0.18,
+          "w": 0.38,
           "h": 0.72,
           "head": [
-            0.88,
-            0.436
+            0.5,
+            0.36
           ]
         }
       },
-      "side": {
-        "plate": "social-club-side.jpg",
-        "loop": "club-side-idle.mp4",
-        "turnToSide": {
-          "clip": "club-turn-to-side.mp4",
-          "poster": "club-turn-to-side.jpg"
-        },
-        "turnToHead": {
-          "clip": "club-turn-to-head.mp4",
-          "poster": "club-turn-to-head.jpg"
-        },
-        "seats": {
-          "desktop": {
-            "elcamino": {
-              "x": 0.02,
-              "y": 0.22,
-              "w": 0.32,
-              "h": 0.74,
-              "head": [
-                0.254,
-                0.36
-              ]
-            },
-            "duckman": {
-              "x": 0.34,
-              "y": 0.24,
-              "w": 0.3,
-              "h": 0.7,
-              "head": [
-                0.486,
-                0.38
-              ]
-            },
-            "loveboat-luciano": {
-              "x": 0.66,
-              "y": 0.22,
-              "w": 0.32,
-              "h": 0.74,
-              "head": [
-                0.754,
-                0.37
-              ]
-            }
-          },
-          "mobile": {
-            "elcamino": {
-              "x": 0.0,
-              "y": 0.32,
-              "w": 0.34,
-              "h": 0.62,
-              "head": [
-                0.2,
-                0.41
-              ]
-            },
-            "duckman": {
-              "x": 0.34,
-              "y": 0.33,
-              "w": 0.3,
-              "h": 0.6,
-              "head": [
-                0.52,
-                0.42
-              ]
-            },
-            "loveboat-luciano": {
-              "x": 0.66,
-              "y": 0.32,
-              "w": 0.34,
-              "h": 0.62,
-              "head": [
-                0.81,
-                0.42
-              ]
-            }
-          }
+      "mobileSeats": {
+        "benny": {
+          "x": 0.33,
+          "y": 0.23,
+          "w": 0.39,
+          "h": 0.67,
+          "head": [
+            0.515,
+            0.39
+          ]
         }
       }
     }
